@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +47,7 @@ import com.pointtracker.egypt.ui.theme.PointGreen
 import com.pointtracker.egypt.ui.theme.PointPurple
 import com.pointtracker.egypt.ui.theme.PointRed
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.cos
@@ -247,11 +249,20 @@ fun OfflineMapView(
         "${floor(minLat * 1000)}/${floor(maxLat * 1000)}/${floor(minLon * 1000)}/${floor(maxLon * 1000)}"
     }
 
+    // watch the store itself, so a package installed by any path redraws the map
+    val storeVersion by produceState(initialValue = mapData.dataVersion, mapVersion) {
+        while (true) {
+            delay(300)
+            val current = mapData.dataVersion
+            if (current != value) value = current
+        }
+    }
+
     var geometry by remember { mutableStateOf<MapGeometry?>(null) }
     var loading by remember { mutableStateOf(true) }
     var hasCoverage by remember { mutableStateOf(true) }
 
-    LaunchedEffect(tileKey, mapVersion, viewport) {
+    LaunchedEffect(tileKey, storeVersion, mapVersion, viewport) {
         loading = true
         val refs = withContext(Dispatchers.IO) {
             mapData.refsIn(minLat, minLon, maxLat, maxLon, limit = 160)
