@@ -55,6 +55,24 @@ class MapGesturesTest {
         }
     }
 
+    /** The real frame numbers behind "it does not feel smooth", straight from the renderer. */
+    private fun frameStats(): String {
+        return try {
+            val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("dumpsys gfxinfo com.pointtracker.egypt")
+            val text = java.io.FileInputStream(pfd.fileDescriptor).bufferedReader().use { it.readText() }
+            text.lineSequence()
+                .filter {
+                    it.contains("Total frames rendered") || it.contains("Janky frames") ||
+                        it.contains("percentile") || it.contains("Number Missed Vsync") ||
+                        it.contains("HISTOGRAM")
+                }
+                .joinToString("\n")
+        } catch (t: Throwable) {
+            "gfxinfo failed: " + t
+        }
+    }
+
     private fun camera(): Triple<Double, Double, Double> {
         compose.waitForIdle()
         val node = compose.onNodeWithTag("map").fetchSemanticsNode()
@@ -125,6 +143,10 @@ class MapGesturesTest {
 
         Thread.sleep(2000)
         val settled = camera()
+
+        val frames = frameStats()
+        FileOutputStream(File(outDir, "frames.txt")).use { it.write(frames.toByteArray()) }
+        android.util.Log.i("GFX", frames.replace("\n", " | "))
 
         val report = StringBuilder()
         report.appendLine("GESTURE start=${before.first},${before.second}@${before.third}")
