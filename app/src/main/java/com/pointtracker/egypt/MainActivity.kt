@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -51,6 +53,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -479,31 +483,31 @@ private fun AppRoot(vm: AppViewModel) {
                         selected = tab == TAB_MAP,
                         onClick = { tab = TAB_MAP },
                         icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                        label = { Text(tr("Map", "الخريطة")) }
+                        label = { TabLabel(tr("Map", "الخريطة")) }
                     )
                     NavigationBarItem(
                         selected = tab == TAB_PLACES,
                         onClick = { tab = TAB_PLACES },
                         icon = { Icon(Icons.Filled.Place, contentDescription = null) },
-                        label = { Text(tr("Places", "الأماكن")) }
+                        label = { TabLabel(tr("Places", "الأماكن")) }
                     )
                     NavigationBarItem(
                         selected = tab == TAB_ROUTES,
                         onClick = { tab = TAB_ROUTES },
                         icon = { Icon(Icons.Filled.List, contentDescription = null) },
-                        label = { Text(tr("Routes", "المسارات")) }
+                        label = { TabLabel(tr("Routes", "المسارات")) }
                     )
                     NavigationBarItem(
                         selected = tab == TAB_COMPOUNDS,
                         onClick = { tab = TAB_COMPOUNDS },
                         icon = { Icon(Icons.Filled.Star, contentDescription = null) },
-                        label = { Text(tr("Compounds", "المجمعات")) }
+                        label = { TabLabel(tr("Compounds", "المجمعات")) }
                     )
                     NavigationBarItem(
                         selected = tab == TAB_HISTORY,
                         onClick = { tab = TAB_HISTORY },
                         icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
-                        label = { Text(tr("History", "السجل")) }
+                        label = { TabLabel(tr("History", "السجل")) }
                     )
                 }
             }
@@ -616,4 +620,20 @@ private fun AppRoot(vm: AppViewModel) {
             }
         }
     }
+}
+
+/**
+ * A bottom-bar label that stays on one line. "Compounds" is too long for its slot at the smallest
+ * width the app supports, and letting it wrap broke the word in half ("Compou nds").
+ */
+@Composable
+private fun TabLabel(text: String) {
+    Text(
+        text = text,
+        maxLines = 1,
+        softWrap = false,
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+        modifier = Modifier.fillMaxWidth()
+    )
 }

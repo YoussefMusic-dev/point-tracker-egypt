@@ -2,6 +2,10 @@
 
 An offline GPS point tracker for walking in Egypt. Point A is where you are, Point B is where you want to go, and the app keeps them separate, named, and never rounded.
 
+## What's new in 1.0.4
+
+- **The bottom tab labels stay on one line.** "Compounds" was breaking in half on narrow screens; every tab label is now a single line that fits its slot, checked at the smallest width the app supports.
+
 ## What's new in 1.0.3
 
 - **The map opens without freezing.** After installing a map package, the app no longer stops responding. The package is opened, read and drawn off the main thread, the first frame appears immediately and the rest of the map fills in behind it, and the map redraws itself as soon as a package finishes installing instead of waiting for you to move the camera.
