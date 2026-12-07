@@ -142,7 +142,7 @@ private class MapGeometry(
 )
 
 private class MapPoi(val east: Float, val north: Float, val kind: Int)
-private class MapLabel(val east: Float, val north: Float, val text: String)
+private class MapLabel(val east: Float, val north: Float, val text: String, val bearingDeg: Float)
 
 private fun buildGeometry(
     tiles: List<MapTile>,
@@ -249,7 +249,13 @@ private fun buildGeometry(
                 val name = tile.name(line.nameIndex)
                 if (name != null && line.points.size >= 8) {
                     val mid = line.points.size / 4 * 2
-                    labels.add(MapLabel(east(line.points[mid + 1]), north(line.points[mid]), name))
+                    val nextMid = if (mid + 3 < line.points.size) mid + 2 else mid
+                    val dEast = east(line.points[nextMid + 1]) - east(line.points[mid + 1])
+                    val dNorth = north(line.points[nextMid]) - north(line.points[mid])
+                    val bearing = Math.toDegrees(kotlin.math.atan2(dEast.toDouble(), dNorth.toDouble())).toFloat()
+                    labels.add(
+                        MapLabel(east(line.points[mid + 1]), north(line.points[mid]), name, bearing)
+                    )
                 }
             }
         }
@@ -475,17 +481,41 @@ fun OfflineMapView(
                     }
                 }
 
-                if (geo.labels.isNotEmpty() && mPerPx < 1.6) {
+                if (geo.labels.isNotEmpty() && mPerPx < 4.0) {
+                    val labelCanvas = drawContext.canvas.nativeCanvas
                     val paint = android.graphics.Paint().apply {
                         isAntiAlias = true
-                        textSize = 22f
-                        color = android.graphics.Color.argb(210, 40, 40, 40)
+                        // a real label size on any screen, not a fixed pixel count
+                        textSize = 10.dp.toPx()
+                        color = android.graphics.Color.argb(225, 40, 40, 40)
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
                     }
+                    // a halo so the name stays readable over streets and buildings
+                    val halo = android.graphics.Paint(paint).apply {
+                        color = android.graphics.Color.argb(190, 250, 249, 245)
+                        style = android.graphics.Paint.Style.STROKE
+                        strokeWidth = 3.dp.toPx()
+                    }
+                    val drawn = HashSet<String>()
+                    var placed = 0
                     for (label in geo.labels) {
+                        if (placed >= 40) break
+                        if (!drawn.add(label.text)) continue
                         val x = screenX(label.east.toDouble())
                         val y = screenY(label.north.toDouble())
-                        if (x < 20f || y < 20f || x > size.width - 20f || y > size.height - 20f) continue
-                        drawContext.canvas.nativeCanvas.drawText(label.text, x + 4f, y - 4f, paint)
+                        val margin = 36f
+                        if (x < margin || y < margin || x > size.width - margin || y > size.height - margin) continue
+                        var angle = label.bearingDeg
+                        // keep the name upright: a street running right to left still reads left to right
+                        if (angle > 90f || angle < -90f) angle += 180f
+                        labelCanvas.save()
+                        labelCanvas.translate(x, y)
+                        labelCanvas.rotate(angle)
+                        labelCanvas.drawText(label.text, 0f, 0f, halo)
+                        labelCanvas.drawText(label.text, 0f, 0f, paint)
+                        labelCanvas.restore()
+                        placed++
                     }
                 }
             }
