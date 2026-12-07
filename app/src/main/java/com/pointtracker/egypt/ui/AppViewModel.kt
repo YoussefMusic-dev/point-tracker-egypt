@@ -489,6 +489,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** The smallest package that covers the user's position, or the smallest city when there is no fix yet. */
+    fun recommendPackage(lat: Double?, lon: Double?): CatalogEntry? {
+        val candidates = _catalog.value.filter { it.id != "egypt" && it.sizeBytes > 0 }
+        if (candidates.isEmpty()) return null
+        if (lat == null || lon == null) {
+            return candidates.firstOrNull { it.id == "cairo-city" } ?: candidates.minByOrNull { it.sizeBytes }
+        }
+        val containing = candidates.filter { lat >= it.minLat && lat <= it.maxLat && lon >= it.minLon && lon <= it.maxLon }
+        val pool = if (containing.isNotEmpty()) containing else candidates
+        return pool.minByOrNull { it.sizeBytes }
+    }
+
+    fun egyptPackage(): CatalogEntry? = _catalog.value.firstOrNull { it.id == "egypt" }
+
     fun installedCoverage(): List<OfflineMapPackage> = mapPackages.value.filter { it.state == "installed" }
 
     override fun onCleared() {

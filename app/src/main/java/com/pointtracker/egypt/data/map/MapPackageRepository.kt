@@ -98,6 +98,9 @@ class MapPackageRepository(
                     version = o.optString("version", "1"),
                     sizeBytes = o.optLong("sizeBytes"),
                     url = o.optString("url"),
+                    parts = o.optJSONArray("parts")?.let { array ->
+                        (0 until array.length()).map { array.getString(it) }
+                    } ?: emptyList(),
                     sha256 = o.optString("sha256"),
                     minLat = o.optDouble("minLat", 0.0),
                     minLon = o.optDouble("minLon", 0.0),
@@ -180,48 +183,23 @@ class MapPackageRepository(
             if (existingRow != null) {
                 dao.upsert(existingRow.copy(state = "downloading", errorMessage = null, downloadUrl = entry.url, sizeBytes = entry.sizeBytes))
             }
-            var downloaded = if (part.exists()) part.length() else 0L
-            var total = entry.sizeBytes
-            var attempt = 0
-            var complete = false
-            while (attempt < 4 && !complete) {
-                attempt++
-                val conn = (URL(entry.url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 20000
-                    readTimeout = 30000
-                    setRequestProperty("Accept-Encoding", "identity")
-                    if (downloaded > 0) setRequestProperty("Range", "bytes=$downloaded-")
-                }
-                val code = conn.responseCode
-                if (code !in 200..299) {
-                    throw IllegalStateException("Server returned HTTP $code for ${entry.name}")
-                }
-                if (code == 206) {
-                    val contentRange = conn.getHeaderField("Content-Range")
-                    val totalFromHeader = contentRange?.substringAfter('/')?.toLongOrNull()
-                    if (totalFromHeader != null && totalFromHeader > 0) total = totalFromHeader
-                } else {
-                    downloaded = 0
-                    val length = conn.contentLengthLong
-                    if (length > 0) total = length
-                }
-                conn.inputStream.use { input ->
-                    FileOutputStream(part, downloaded > 0).use { output ->
-                        copyWithProgress(entry.id, input, output, downloaded, total, flag)
-                    }
-                }
+            val urls = if (entry.parts.isNotEmpty()) entry.parts else listOf(entry.url)
+            val total = entry.sizeBytes
+            var offset = 0L
+            for ((index, partUrl) in urls.withIndex()) {
                 if (!flag.get()) {
                     _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, part.length(), total, false, paused = true))
                     if (existingRow != null) dao.upsert(existingRow.copy(state = "paused", installedSizeBytes = part.length()))
                     return@withContext Result.failure(IllegalStateException("Download paused"))
                 }
-                if (total > 0 && part.length() < total) {
-                    downloaded = part.length()
-                    continue
+                fetchInto(partUrl, part, offset, total, flag, entry.id, entry.name, index + 1, urls.size)
+                if (!flag.get()) {
+                    _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, part.length(), total, false, paused = true))
+                    if (existingRow != null) dao.upsert(existingRow.copy(state = "paused", installedSizeBytes = part.length()))
+                    return@withContext Result.failure(IllegalStateException("Download paused"))
                 }
-                complete = true
+                offset = part.length()
             }
-            if (!complete) throw IllegalStateException("Download did not complete")
             if (entry.sha256.isNotBlank()) {
                 val digest = sha256(part)
                 if (!digest.equals(entry.sha256, ignoreCase = true)) {
@@ -267,6 +245,41 @@ class MapPackageRepository(
             _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, part.length(), entry.sizeBytes, false, error = t.message))
             Result.failure(t)
         }
+    }
+
+    /** Downloads one file (or one part of a split package) into [part], starting at [offset]. */
+    private fun fetchInto(
+        url: String,
+        part: File,
+        offset: Long,
+        total: Long,
+        flag: AtomicBoolean,
+        id: String,
+        name: String,
+        partNumber: Int,
+        partCount: Int
+    ) {
+        var attempt = 0
+        while (attempt < 4) {
+            attempt++
+            if (!flag.get()) return
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20000
+                readTimeout = 30000
+                setRequestProperty("Accept-Encoding", "identity")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("Server returned HTTP $code while fetching ${if (partCount > 1) "part $partNumber of $partCount of " else ""}$name")
+            }
+            java.io.RandomAccessFile(part, "rw").use { it.setLength(offset) }
+            FileOutputStream(part, true).use { output ->
+                copyWithProgress(id, conn.inputStream, output, offset, total, flag)
+            }
+            if (!flag.get()) return
+            if (part.length() > offset) return
+        }
+        throw IllegalStateException("Download did not complete for $name")
     }
 
     private fun copyWithProgress(
@@ -336,6 +349,7 @@ data class CatalogEntry(
     val version: String,
     val sizeBytes: Long,
     val url: String,
+    val parts: List<String> = emptyList(),
     val sha256: String,
     val minLat: Double,
     val minLon: Double,
