@@ -31,7 +31,9 @@ data class RouteResult(
     val endSnapDistanceM: Double = 0.0,
     val userPathEdges: Int = 0,
     val error: RouteError? = null,
-    val errorDetail: String? = null
+    val errorDetail: String? = null,
+    /** Said plainly when the route had to start or end away from the point he actually chose. */
+    val notice: String? = null
 ) {
     val ok: Boolean get() = error == null && points.size >= 2
 }
@@ -337,7 +339,7 @@ class PedestrianRouter(private val mapData: MapDataStore) {
         endLat: Double, endLon: Double,
         walkingSpeedMps: Double = 1.35,
         accessibilityOnly: Boolean = false,
-        maxSnapDistanceM: Double = 80.0
+        maxSnapDistanceM: Double = 150.0
     ): RouteResult {
         val straight = Geo.distanceMeters(startLat, startLon, endLat, endLon)
         if (straight < 0.2) {
@@ -463,6 +465,16 @@ class PedestrianRouter(private val mapData: MapDataStore) {
             geodesicTotal += Geo.distanceMeters(points[i].lat, points[i].lon, points[i + 1].lat, points[i + 1].lon)
         }
 
+        val snapNotice = buildString {
+            if (startSnap.distanceM > 20.0) {
+                append("Point A is ${startSnap.distanceM.toInt()} m from the nearest walkable path. The route starts there.")
+            }
+            if (endSnap.distanceM > 20.0) {
+                if (isNotEmpty()) append(" ")
+                append("Point B is ${endSnap.distanceM.toInt()} m from the nearest walkable path. The route ends there.")
+            }
+        }.ifEmpty { null }
+
         return RouteResult(
             points = points,
             distanceM = geodesicTotal,
@@ -472,7 +484,8 @@ class PedestrianRouter(private val mapData: MapDataStore) {
             snappedEnd = RoutePoint(nodeLat[endNode], nodeLon[endNode]),
             startSnapDistanceM = startSnap.distanceM,
             endSnapDistanceM = endSnap.distanceM,
-            userPathEdges = userEdges
+            userPathEdges = userEdges,
+            notice = snapNotice
         )
     }
 

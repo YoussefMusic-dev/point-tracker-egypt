@@ -287,6 +287,11 @@ fun MapScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                     }
+                    // a route that had to start or end away from the chosen point says so
+                    route?.notice?.let { notice ->
+                        InfoBanner(notice, color = PointAmber)
+                        Spacer(Modifier.height(6.dp))
+                    }
                     if (locationState.message != null) {
                         InfoBanner(locationState.message, color = PointAmber)
                         Spacer(Modifier.height(6.dp))
