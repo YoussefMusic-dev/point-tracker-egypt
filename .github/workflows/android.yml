@@ -157,7 +157,13 @@ jobs:
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
           cp "$APK" "point-tracker-egypt-${GITHUB_REF_NAME}.apk"
-          gh release create "${GITHUB_REF_NAME}" \
-            "point-tracker-egypt-${GITHUB_REF_NAME}.apk#Point Tracker Egypt APK" \
-            --title "Point Tracker Egypt ${GITHUB_REF_NAME}" \
-            --notes-file RELEASE_NOTES.md
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            # the release already exists, so replace the APK in place and keep its URL
+            gh release upload "${GITHUB_REF_NAME}" \
+              "point-tracker-egypt-${GITHUB_REF_NAME}.apk#Point Tracker Egypt APK" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              "point-tracker-egypt-${GITHUB_REF_NAME}.apk#Point Tracker Egypt APK" \
+              --title "Point Tracker Egypt ${GITHUB_REF_NAME}" \
+              --notes-file RELEASE_NOTES.md
+          fi

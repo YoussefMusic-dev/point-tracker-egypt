@@ -119,7 +119,7 @@ fun OfflineMapsScreen(
                 InfoBanner(
                     tr(
                         "Nothing is installed yet, so the map is empty and routing cannot run. Install Egypt for the whole country, or your city for a much smaller download.",
-                        "لا توجد بيانات محفوظة بعد، لذلك الخريطة فارغة والتوجيه لا يعمل. حمّل مصر كلها، أو مدينتك لتحميل أصغر بكثير."
+                        "لا توجد بيانات محفوظة بعد، لذلك الخريطة فارغة والتوجيه لا يعمل. حمّل مصر كلها، أو مدينتك وحدها، لتحميل حجم أصغر بكثير."
                     ),
                     color = PointRed
                 )

@@ -133,7 +133,7 @@ fun SettingsScreen(
                     steps = 8
                 )
                 Text(
-                    tr("Faster updates give a smoother track and cost battery. One second is the fastest a phone normally provides.", "التحديث الأسرع يعطي مساراً أنعم ويستهلك البطارية. الثانية هي الأسرع عادة."),
+                    tr("Faster updates give a smoother track and cost battery. One second is the fastest a phone normally provides.", "التحديث الأسرع يعطي مساراً أنعم لكنه يستهلك البطارية. ثانية واحدة هي المعدل المعتاد."),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -148,12 +148,12 @@ fun SettingsScreen(
                     valueRange = 5f..100f
                 )
                 Text(
-                    tr("Set this to at least your usual GPS accuracy, otherwise arrival fires too early.", "اجعلها على الأقل بقدر دقة GPS المعتادة وإلا سيصل التبيه مبكراً."),
+                    tr("Set this to at least your usual GPS accuracy, otherwise arrival fires too early.", "اجعلها على الأقل بقدر دقة GPS المعتادة، وإلا سيصل التنبيه مبكراً."),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(8.dp))
-                SwitchRow(tr("Precision mode (keep the GPS at maximum accuracy)", "وضع الدقة (أقصى دقة للـGPS)"), current.precisionMode) {
+                SwitchRow(tr("Precision mode (keep the GPS at maximum accuracy)", "وضع الدقة (أقصى دقة لنظام GPS)"), current.precisionMode) {
                     update { s -> s.copy(precisionMode = it) }
                 }
                 SwitchRow(tr("Show accuracy circle on the map", "إظهار دائرة الدقة على الخريطة"), current.showAccuracyCircle) {
@@ -245,7 +245,7 @@ fun SettingsScreen(
                 InfoBanner(
                     tr(
                         "GPS on a phone is accurate to roughly 3–8 m in open sky and much worse next to buildings, walls or indoors. This app never claims centimetre or guaranteed 5 m accuracy. What it does guarantee is that two saved points are two points: separate records, separate names, coordinates stored unrounded, nothing merged, nothing hidden.",
-                        "دقة GPS في الهاتف تتراوح عادة بين ٣ و٨ أمتار في العراء، وتضعف كثيراً بجانب المباني أو داخلها. التطبيق لا يدعي دقة سنتيمترية أو ٥ أمتار مضمونة. ما يضمنه هو أن النقطتين تبقى نقطتين: سجلان منفصلان واسمان وإحداثيات غير مقربة، بلا دمج أو إخفاء."
+                        "دقة GPS في الهاتف تتراوح عادة بين 3 و8 أمتار في العراء، وتضعف كثيراً بجانب المباني أو داخلها. التطبيق لا يدعي دقة سنتيمترية أو 5 أمتار مضمونة. ما يضمنه هو أن النقطتين تبقى نقطتين: سجلان منفصلان واسمان وإحداثيات غير مقربة، بلا دمج أو إخفاء."
                     ),
                     color = PointAmber
                 )
@@ -259,7 +259,10 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    tr("Map data © OpenStreetMap contributors, ODbL 1.0. Point Tracker Egypt version 1.0.0", "بيانات الخريطة © مساهمو OpenStreetMap، رخصة ODbL 1.0. Point Tracker Egypt إصدار 1.0.0"),
+                    tr(
+                        "Map data © OpenStreetMap contributors, ODbL 1.0. Point Tracker Egypt version " + com.pointtracker.egypt.BuildConfig.VERSION_NAME,
+                        "بيانات الخريطة © مساهمو OpenStreetMap، رخصة " + com.pointtracker.egypt.ui.ltr("ODbL 1.0.") + " متتبع النقاط مصر إصدار " + com.pointtracker.egypt.ui.ltr(com.pointtracker.egypt.BuildConfig.VERSION_NAME)
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

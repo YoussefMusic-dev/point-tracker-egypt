@@ -441,7 +441,7 @@ fun PlaceEditScreen(
             OutlinedTextField(
                 value = latText,
                 onValueChange = { latText = it },
-                label = { Text(tr("Latitude (7 decimals kept exactly)", "خط العرض (٧ أرقام عشرية كما هي)")) },
+                label = { Text(tr("Latitude (7 decimals kept exactly)", "خط العرض (7 أرقام عشرية كما هي)")) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -449,7 +449,7 @@ fun PlaceEditScreen(
             OutlinedTextField(
                 value = lonText,
                 onValueChange = { lonText = it },
-                label = { Text(tr("Longitude (7 decimals kept exactly)", "خط الطول (٧ أرقام عشرية كما هي)")) },
+                label = { Text(tr("Longitude (7 decimals kept exactly)", "خط الطول (7 أرقام عشرية كما هي)")) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )

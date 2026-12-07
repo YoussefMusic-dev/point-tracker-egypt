@@ -142,3 +142,11 @@ Next: confirm the newest CI run (commit 4373508) passes both jobs, then push tag
 - First real Arabic screenshots (/downloads/shots3) showed RTL is correct: title right, actions left, tabs mirrored, Point A on the right and Point B on the left.
 - Real defect found: package names stayed English inside Arabic sentences ("الأقرب لك: Cairo 16.4 MB", button "تحميل Cairo", and the kind word "country"). Fixed with a display-only Arabic name map in ui/PackageLabels.kt plus kindLabel().
 - The first-run dialog was covering every screen in that run because the test never dismissed it; the test now waits for the dialog in either language and closes it before driving the screens.
+
+## 20:15 v1.0.2 published and verified (one version again)
+- Fixes: bidi isolation for coordinates, accuracy, distances, durations, package sizes and the licence run (display layer only; exporters untouched); Arabic category names; chip row scrolls and never wraps mid-word; empty-map card lifted above the recenter/zoom column.
+- Run 47885288400 green on build, device tests and the signed release (install+launch check). Release v1.0.2 published 18:09:25 EET.
+- Asset 7,235,071 bytes, sha256 256cbe425e4bdc0c18ab9e5f79e0813262d72df8a0fef082ac805eca7bcb9c74. Cert 043c9dd5...c3aec (same key). versionCode 3, versionName 1.0.2, minSdk 26. Bundled catalog == data-v1 catalog (498cd4e1...809d).
+- Arabic screenshots re-checked: coordinates read 39.2372550 , -123.1500317, accuracy ±5.0 m, sizes 338.8 MB / 51.1 MB, chips Arabic, no overlap, licence line clean.
+- Deleted release v1.0.1 and its tag. Releases now: v1.0.2 (APK) and data-v1 (maps).
+- Open: the user's decision on the default language (his spec says English default; app currently English until switched in Settings).

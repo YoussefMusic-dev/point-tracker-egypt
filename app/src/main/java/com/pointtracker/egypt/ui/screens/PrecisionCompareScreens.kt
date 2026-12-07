@@ -136,7 +136,7 @@ fun PrecisionScreen(
                     if (session.running) {
                         OutlinedButton(onClick = onCancel) { Text(tr("Stop", "إيقاف")) }
                     } else {
-                        Button(onClick = onStart) { Text(tr("Start 10 samples", "ابدأ ١٠ قراءات")) }
+                        Button(onClick = onStart) { Text(tr("Start 10 samples", "ابدأ 10 قراءات")) }
                     }
                     Button(
                         onClick = { showSave = true },
@@ -148,7 +148,7 @@ fun PrecisionScreen(
             InfoBanner(
                 tr(
                     "Two points a centimetre apart are stored as two separate points with their own names. The question this screen answers is whether your phone can tell them apart right now, and it says so plainly.",
-                    "النقطتان اللتان تفصلهما سنتيمترات تُحفظان كنقطتين مستقلتين لكل منهما اسمها. هذا الشاشة تجيب على سؤال واحد: هل يستطيع هاتفك التمييز بينهما الآن، وتقول ذلك بصراحة."
+                    "النقطتان اللتان تفصلهما سنتيمترات تُحفظان كنقطتين مستقلتين لكل منهما اسمها. هذه الشاشة تجيب على سؤال واحد: هل يستطيع هاتفك التمييز بينهما الآن، وتقول ذلك بصراحة."
                 ),
                 color = PointBlue
             )
@@ -230,7 +230,7 @@ fun CompareScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(14.dp)
         ) {
-            SectionCard(title = tr("Point 1", "النقطة ١")) {
+            SectionCard(title = tr("Point 1", "النقطة 1")) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { menuFor = 1; menuOpen = true }) {
                         Text(first?.name ?: tr("Point A (live)", "النقطة أ (مباشر)"))
@@ -246,7 +246,7 @@ fun CompareScreen(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            SectionCard(title = tr("Point 2", "النقطة ٢")) {
+            SectionCard(title = tr("Point 2", "النقطة 2")) {
                 Button(onClick = { menuFor = 2; menuOpen = true }) {
                     Text(second?.name ?: tr("Choose a saved place", "اختر مكاناً محفوظاً"))
                 }

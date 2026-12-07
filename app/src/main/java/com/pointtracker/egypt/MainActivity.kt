@@ -73,9 +73,11 @@ import com.pointtracker.egypt.ui.screens.RoutesScreen
 import com.pointtracker.egypt.ui.screens.SavedPlacesScreen
 import com.pointtracker.egypt.ui.screens.SettingsScreen
 import com.pointtracker.egypt.ui.theme.PointTrackerTheme
+import com.pointtracker.egypt.ui.LocalArabic
 import com.pointtracker.egypt.ui.ltr
 import com.pointtracker.egypt.ui.packageLabel
 import com.pointtracker.egypt.ui.tr
+import com.pointtracker.egypt.ui.trStatic
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -109,6 +111,7 @@ private const val SCREEN_PLACE = "place"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppRoot(vm: AppViewModel) {
+    val isArabic = LocalArabic.current
     val context = LocalContext.current
     val app = PointTrackerApp.from(context)
     val scope = rememberCoroutineScope()
@@ -181,7 +184,7 @@ private fun AppRoot(vm: AppViewModel) {
     ) { result ->
         val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
         if (!fine) {
-            vm.setMessage("Location permission was not granted, so Point A cannot update. Enable it in Android settings, then reopen the app.")
+            vm.setMessage(trStatic(isArabic, "Location permission was not granted, so Point A cannot update. Enable it in Android settings, then reopen the app.", "لم يُمنح إذن الموقع، لذلك لن تتحدث النقطة أ. فعّل الإذن من إعدادات أندرويد ثم افتح التطبيق مرة أخرى."))
         }
     }
     LaunchedEffect(Unit) {
@@ -200,8 +203,8 @@ private fun AppRoot(vm: AppViewModel) {
 
     fun exportMessage(kind: String, result: Result<Int>) {
         result.fold(
-            onSuccess = { count -> vm.setMessage("Exported $count saved place(s) as $kind") },
-            onFailure = { error -> vm.setMessage("$kind export failed: ${error.message ?: "unknown error"}") }
+            onSuccess = { count -> vm.setMessage(trStatic(isArabic, "Exported $count saved place(s) as $kind", "تم تصدير $count مكان محفوظ بصيغة $kind")) },
+            onFailure = { error -> vm.setMessage(trStatic(isArabic, "$kind export failed: ${error.message ?: "unknown error"}", "فشل تصدير $kind: ${error.message ?: "خطأ غير معروف"}")) }
         )
     }
 
@@ -227,8 +230,8 @@ private fun AppRoot(vm: AppViewModel) {
         if (uri != null) {
             scope.launch {
                 ImportExport.exportBackup(context, uri, app.database).fold(
-                    onSuccess = { count -> vm.setMessage("Backup written with $count saved place(s)") },
-                    onFailure = { error -> vm.setMessage("Backup failed: ${error.message ?: "unknown error"}") }
+                    onSuccess = { count -> vm.setMessage(trStatic(isArabic, "Backup written with $count saved place(s)", "تم إنشاء نسخة احتياطية فيها $count مكان محفوظ")) },
+                    onFailure = { error -> vm.setMessage(trStatic(isArabic, "Backup failed: ${error.message ?: "unknown error"}", "فشل إنشاء النسخة الاحتياطية: ${error.message ?: "خطأ غير معروف"}")) }
                 )
             }
         }
@@ -367,7 +370,7 @@ private fun AppRoot(vm: AppViewModel) {
             onRestore = { restoreZip.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
             onDeleteAll = { vm.deleteAllData() },
             onOpenPermissionHelp = {
-                vm.setMessage("If Point A stays empty: open Android Settings, Apps, Point Tracker Egypt, Permissions, Location, and allow precise location. Then reopen the app.")
+                vm.setMessage(trStatic(isArabic, "If Point A stays empty: open Android Settings, Apps, Point Tracker Egypt, Permissions, Location, and allow precise location. Then reopen the app.", "لو ظلت النقطة أ فارغة: افتح إعدادات أندرويد، التطبيقات، متتبع النقاط مصر، الأذونات، الموقع، واسمح بالموقع الدقيق. ثم افتح التطبيق مرة أخرى."))
             },
             onBack = { screen = SCREEN_NONE }
         )
@@ -554,13 +557,13 @@ private fun AppRoot(vm: AppViewModel) {
                         onCreateRoute = { name: String, stops: List<RouteSegment> ->
                             scope.launch {
                                 app.repository.newRoute(name, stops)
-                                vm.setMessage("Saved route $name")
+                                vm.setMessage(trStatic(isArabic, "Saved route $name", "تم حفظ المسار $name"))
                             }
                         },
                         onDeleteRoute = { item ->
                             scope.launch {
                                 app.repository.deleteRoute(item.id)
-                                vm.setMessage("Deleted route ${item.name}")
+                                vm.setMessage(trStatic(isArabic, "Deleted route ${item.name}", "تم حذف المسار ${item.name}"))
                             }
                         },
                         onNavigateTo = { place ->
@@ -583,13 +586,13 @@ private fun AppRoot(vm: AppViewModel) {
                                     lat = position?.lat ?: 0.0,
                                     lon = position?.lon ?: 0.0
                                 )
-                                vm.setMessage("Created compound ${compound.name}")
+                                vm.setMessage(trStatic(isArabic, "Created compound ${compound.name}", "تم إنشاء المجمع ${compound.name}"))
                             }
                         },
                         onDeleteCompound = { compound: Compound ->
                             scope.launch {
                                 app.repository.compounds.deleteById(compound.id)
-                                vm.setMessage("Deleted compound ${compound.name}")
+                                vm.setMessage(trStatic(isArabic, "Deleted compound ${compound.name}", "تم حذف المجمع ${compound.name}"))
                             }
                         },
                         onAddPlaceInCompound = { compound: Compound -> openNewPlace(compound.id) },
@@ -603,7 +606,7 @@ private fun AppRoot(vm: AppViewModel) {
                         onDelete = { item ->
                             scope.launch {
                                 app.repository.history.deleteById(item.id)
-                                vm.setMessage("Deleted that walk from history")
+                                vm.setMessage(trStatic(isArabic, "Deleted that walk from history", "تم حذف هذا المشوار من السجل"))
                             }
                         }
                     )
