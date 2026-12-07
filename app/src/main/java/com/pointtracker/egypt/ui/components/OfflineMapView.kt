@@ -437,16 +437,6 @@ fun OfflineMapView(
                     if (!geo.paths.isEmpty()) strokePath(geo.paths, Color(0xFFB07A4A), 2.2f)
                     if (!geo.tracks.isEmpty()) strokePath(geo.tracks, Color(0xFFC2A57A), 1.8f)
 
-                    if (com.pointtracker.egypt.BuildConfig.DEBUG) {
-                        // A 200 m square at the camera centre, drawn through exactly the same
-                        // transform as the geometry: if this is not on screen, the transform is
-                        // wrong; if it is, the geometry coordinates are.
-                        drawRect(
-                            color = Color(0xFFFF0000),
-                            topLeft = Offset(camEast.toFloat() - 200f, camNorth.toFloat() - 200f),
-                            size = Size(400f, 400f)
-                        )
-                    }
                 }
 
                 if (geo.pois.isNotEmpty() && mPerPx < 4.0) {
