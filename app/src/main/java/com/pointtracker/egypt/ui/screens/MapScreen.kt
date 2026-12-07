@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -291,7 +293,14 @@ fun MapScreen(
             )
         } else {
             Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-                Column(modifier = Modifier.padding(10.dp)) {
+                // The card gives way before the map does: the buttons stay reachable by scrolling
+                // inside the card, and the map keeps a usable height on a short screen.
+                Column(
+                    modifier = Modifier
+                        .padding(10.dp)
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     if (route != null && !route.ok) {
                         InfoBanner(routeProblem(route), color = PointRed)
                         Spacer(Modifier.height(6.dp))
