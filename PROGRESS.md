@@ -150,3 +150,18 @@ Next: confirm the newest CI run (commit 4373508) passes both jobs, then push tag
 - Arabic screenshots re-checked: coordinates read 39.2372550 , -123.1500317, accuracy ±5.0 m, sizes 338.8 MB / 51.1 MB, chips Arabic, no overlap, licence line clean.
 - Deleted release v1.0.1 and its tag. Releases now: v1.0.2 (APK) and data-v1 (maps).
 - Open: the user's decision on the default language (his spec says English default; app currently English until switched in Settings).
+
+## 20:51 EET Dec 7 - Arabic copy pass, APK replaced in place on v1.0.2
+- Parent caught the empty-state typo (حفل -> حمّل) and asked for a full hand proofread of the Arabic copy.
+- Fixed: هذا/هذه agreement, Arabic-Indic digits -> ASCII everywhere, التبيه -> التنبيه, (أقصى دقة للـGPS) -> (أقصى دقة لنظام GPS),
+  update-interval sentence now matches English, المشى -> المشي, snackbar messages (11) translated, settings footer reads BuildConfig.VERSION_NAME.
+- Parent wording decisions: حمّل خريطة للبدء; تصفية قفزات GPS; keep المشوار and use سجل المشاوير everywhere;
+  مناسب للكراسي المتحركة in full; empty state "حمّل مصر كلها، أو مدينتك وحدها لحجم أصغر بكثير."
+- Download pair: تحميل = download, جاهزة = on the phone and ready. تثبيت dropped from map data entirely
+  (offline screen title -> الخرائط دون اتصال; map empty line -> لا توجد خريطة جاهزة). Map screen freeze keeps تثبيت أ / مثبتة (parent approved).
+- Workflow: the publish step now runs `gh release upload --clobber` when the release already exists, so a rebuild replaces the
+  asset at the same URL. Tag v1.0.2 force-moved to the new commit each time.
+- Run 47889451174 green (build+unit, emulator device run, release install check + launch, asset replace).
+- Asset now sha256 3301809cb578b45834072e2c4c3dd52e011335c78398a75b8364e7f97fa33ecd, 7,235,071 bytes,
+  cert 043c9dd5..., versionCode 3 / versionName 1.0.2, bundled catalogue 498cd4e1... unchanged.
+- Still open with the user: whether English stays the default language (his spec) or Arabic/follow-phone.
