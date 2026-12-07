@@ -107,6 +107,28 @@ class MapGesturesTest {
     }
 
     /**
+     * A drag that starts in the empty part of the map, above the information card.
+     *
+     * The card grows and shrinks with the chips and the buttons, so a drag measured from the centre
+     * of the screen can land on the card and move nothing. These points are taken from the map's own
+     * bounds instead, high enough that no card can cover them.
+     */
+    private fun dragInFreeMapArea() {
+        val bounds = compose.onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
+        val startX = bounds.left + bounds.width * 0.35f
+        val endX = bounds.left + bounds.width * 0.65f
+        val startY = bounds.top + bounds.height * 0.28f
+        val endY = bounds.top + bounds.height * 0.12f
+        compose.onNodeWithTag("map").performTouchInput {
+            swipe(
+                start = Offset(startX, startY),
+                end = Offset(endX, endY),
+                durationMillis = 500
+            )
+        }
+    }
+
+    /**
      * The Arabic screen, with the street names he reads. Taken as a screenshot so the words can be
      * checked by eye rather than trusted because a test passed.
      */
@@ -122,9 +144,7 @@ class MapGesturesTest {
         compose.waitForIdle()
         Thread.sleep(2500)
         shot("arabic-01-map.png")
-        compose.onNodeWithTag("map").performTouchInput {
-            swipe(start = center + Offset(40f, 30f), end = center + Offset(-40f, -30f), durationMillis = 400)
-        }
+        dragInFreeMapArea()
         compose.waitForIdle()
         Thread.sleep(2000)
         shot("arabic-02-panned.png")
@@ -172,9 +192,7 @@ class MapGesturesTest {
         Thread.sleep(400)
 
         // drag the map: the centre has to move and stay moved
-        compose.onNodeWithTag("map").performTouchInput {
-            swipe(start = center + Offset(60f, 60f), end = center + Offset(-60f, -40f), durationMillis = 400)
-        }
+        dragInFreeMapArea()
         compose.waitForIdle()
         Thread.sleep(1500)
         val panned = camera()
