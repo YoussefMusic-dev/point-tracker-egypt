@@ -107,7 +107,7 @@ fun OfflineMapsScreen(
                     Text(
                         tr(
                             "Map data © OpenStreetMap contributors, ODbL 1.0. Each package contains the street geometry and the pedestrian routing network for its area. A package only counts as installed when its file is on the phone and passes its checksum.",
-                            "بيانات الخريطة © مساهمو OpenStreetMap، رخصة " + ltr("ODbL 1.0") + ". كل حزمة تحتوي شكل الشوارع وشبكة مسارات المشي لمنطقتها. لا تُحتسب الحزمة مثبتة إلا إذا كان ملفها على الهاتف ومطابقاً لبصمتها."
+                            "بيانات الخريطة © مساهمو OpenStreetMap، رخصة " + ltr("ODbL 1.0.") + " كل حزمة تحتوي شكل الشوارع وشبكة مسارات المشي لمنطقتها. لا تُحتسب الحزمة مثبتة إلا إذا كان ملفها على الهاتف ومطابقاً لبصمتها."
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
