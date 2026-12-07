@@ -185,8 +185,25 @@ class MapPackageRepository(
             }
             val urls = if (entry.parts.isNotEmpty()) entry.parts else listOf(entry.url)
             val total = entry.sizeBytes
+            // Where a previous attempt stopped, so a 339 MB country download can resume instead of restarting.
+            val resumeFile = File(mapsDir, entry.id + ".resume.json")
+            var startPart = 0
             var offset = 0L
+            if (resumeFile.exists() && part.exists()) {
+                try {
+                    val saved = JSONObject(resumeFile.readText())
+                    startPart = saved.optInt("part", 0)
+                    offset = saved.optLong("offset", 0L)
+                    if (offset > part.length()) offset = part.length()
+                    java.io.RandomAccessFile(part, "rw").use { it.setLength(offset) }
+                } catch (_: Throwable) {
+                    startPart = 0
+                    offset = 0L
+                }
+            }
             for ((index, partUrl) in urls.withIndex()) {
+                if (index < startPart) continue
+                resumeFile.writeText(JSONObject().put("part", index).put("offset", offset).toString())
                 if (!flag.get()) {
                     _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, part.length(), total, false, paused = true))
                     if (existingRow != null) dao.upsert(existingRow.copy(state = "paused", installedSizeBytes = part.length()))
@@ -199,6 +216,7 @@ class MapPackageRepository(
                     return@withContext Result.failure(IllegalStateException("Download paused"))
                 }
                 offset = part.length()
+                resumeFile.writeText(JSONObject().put("part", index + 1).put("offset", offset).toString())
             }
             if (entry.sha256.isNotBlank()) {
                 val digest = sha256(part)
@@ -237,6 +255,7 @@ class MapPackageRepository(
                     attribution = entry.attribution
                 )
             )
+            resumeFile.delete()
             _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, target.length(), target.length(), false))
             Result.success(Unit)
         } catch (t: Throwable) {
@@ -267,12 +286,16 @@ class MapPackageRepository(
                 connectTimeout = 20000
                 readTimeout = 30000
                 setRequestProperty("Accept-Encoding", "identity")
+                if (offset > 0) setRequestProperty("Range", "bytes=" + offset + "-")
             }
             val code = conn.responseCode
             if (code !in 200..299) {
                 throw IllegalStateException("Server returned HTTP $code while fetching ${if (partCount > 1) "part $partNumber of $partCount of " else ""}$name")
             }
-            java.io.RandomAccessFile(part, "rw").use { it.setLength(offset) }
+            if (code == 200) {
+                // the server ignored the range, so this part has to start over
+                java.io.RandomAccessFile(part, "rw").use { it.setLength(offset) }
+            }
             FileOutputStream(part, true).use { output ->
                 copyWithProgress(id, conn.inputStream, output, offset, total, flag)
             }
