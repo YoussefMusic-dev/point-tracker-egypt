@@ -38,7 +38,7 @@ class ArabicLayoutTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     private val outDir: File by lazy {
-        val base = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
+        val base = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
         File(base, "shots").apply { mkdirs() }
     }
 
@@ -61,6 +61,12 @@ class ArabicLayoutTest {
         compose.waitForIdle()
     }
 
+    private fun setLanguage(tag: String) = runBlocking {
+        val dao = PointTrackerApp.get().database.userSettingsDao()
+        val current = dao.get() ?: com.pointtracker.egypt.data.db.UserSettings()
+        dao.upsert(current.copy(language = tag))
+    }
+
     @Test
     fun everyScreenRendersInArabicRightToLeft() {
         // Fresh install: the map offer comes first. Decline it so the screens can be driven.
@@ -74,40 +80,43 @@ class ArabicLayoutTest {
             }
         }
 
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithContentDescription("Settings").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onAllNodesWithContentDescription("Settings").onFirst().performClick()
-        waitForText("Language and appearance")
-        shot("ar-00-settings-english")
+        waitForText("Map")
+        shot("ar-00-map-english")
 
-        compose.onAllNodesWithText("العربية").onFirst().performClick()
-        waitForText("اللغة والمظهر")
-        shot("ar-01-settings-arabic")
-
-        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        setLanguage("ar")
         waitForText("الخريطة")
-        shot("ar-02-map")
+        shot("ar-01-map")
 
         tapTab("الأماكن")
-        shot("ar-03-places")
+        shot("ar-02-places")
         tapTab("المسارات")
-        shot("ar-04-routes")
+        shot("ar-03-routes")
         tapTab("المجمعات")
-        shot("ar-05-compounds")
+        shot("ar-04-compounds")
         tapTab("السجل")
-        shot("ar-06-history")
+        shot("ar-05-history")
         tapTab("الخريطة")
+
         compose.onAllNodesWithText("الخرائط").onFirst().performClick()
         compose.waitForIdle()
-        shot("ar-07-offline-maps")
+        shot("ar-06-offline-maps")
+
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithContentDescription("رجوع").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithContentDescription("رجوع").onFirst().performClick()
+        compose.waitForIdle()
+
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithContentDescription("الإعدادات").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithContentDescription("الإعدادات").onFirst().performClick()
+        waitForText("اللغة والمظهر")
+        shot("ar-07-settings")
     }
 
     @After
     fun restoreEnglish() {
-        runBlocking {
-            val dao = PointTrackerApp.get().database.userSettingsDao()
-            dao.get()?.let { dao.upsert(it.copy(language = "en")) }
-        }
+        setLanguage("en")
     }
 }
