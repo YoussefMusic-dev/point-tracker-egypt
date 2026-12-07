@@ -127,3 +127,12 @@ Next: confirm the newest CI run (commit 4373508) passes both jobs, then push tag
 - Found: data-v1 catalog.json asset was missing the "parts" list for egypt (only the single egypt.pte url, which is not an asset). Deleted and re-uploaded the app's own catalogue; data-v1 catalog.json is now byte-identical (sha256 498cd4e1...) to assets/catalog.json inside the APK.
 - Added to the release job: install the signed APK on the API 34 emulator, launch MainActivity, assert resumed activity, fail on FATAL EXCEPTION, save a screenshot artifact. Bumped versionCode 2 / versionName 1.0.1, tag v1.0.1, run 47852580899.
 - After v1.0.1 verifies: delete release v1.0.0 + tag so only one version exists.
+
+## 18:01 v1.0.1 published and verified (single version)
+- Run 47858303760 all jobs success, including the new install check (script .github/scripts/install-check.sh). Release v1.0.1 published 17:57:36 EET.
+- Asset point-tracker-egypt-v1.0.1.apk 7,235,071 bytes, sha256 152cd58608d8a7859033f80a0cef780c529dd368fa2352569d680ed6db674e43.
+- apksigner verify: ok, cert sha256 043c9dd5...c3aec (same key as v1.0.0). aapt2: com.pointtracker.egypt, versionCode 2, versionName 1.0.1, minSdk 26, targetSdk 35.
+- Bundled assets/catalog.json byte-identical to data-v1/catalog.json (sha256 498cd4e1...809d).
+- Launch screenshot from the CI emulator: app opens on the map with Point A/B, five tabs, first-run "Install a map to start" offering Port Said 1.2 MB / Egypt 338.8 MB. Saved at /downloads/shot/release-launch.png.
+- Deleted release v1.0.0 and tag v1.0.0 (204/204). Only releases left: v1.0.1 (APK) and data-v1 (30 assets). Release body now carries a "How this build was checked" section.
+- Still unexercised end to end: the map package download path against the live data-v1 release (parts join, resume, sha). Next: instrumented test on CI that downloads port-said from the real release and opens it.
