@@ -52,6 +52,7 @@ import com.pointtracker.egypt.data.db.SavedLocation
 import com.pointtracker.egypt.data.routing.RouteError
 import com.pointtracker.egypt.data.routing.RouteResult
 import com.pointtracker.egypt.location.LivePosition
+import com.pointtracker.egypt.location.LocationNotice
 import com.pointtracker.egypt.nav.NavigationDestination
 import com.pointtracker.egypt.nav.NavigationState
 import com.pointtracker.egypt.ui.components.ConfirmDialog
@@ -295,8 +296,9 @@ fun MapScreen(
                         InfoBanner(snapText, color = PointAmber)
                         Spacer(Modifier.height(6.dp))
                     }
-                    if (locationState.message != null) {
-                        InfoBanner(locationState.message, color = PointAmber)
+                    val positionNotice = locationState.notice
+                    if (positionNotice != null) {
+                        InfoBanner(locationNoticeText(positionNotice), color = PointAmber)
                         Spacer(Modifier.height(6.dp))
                     }
                     FlowRow(
@@ -591,4 +593,37 @@ private fun routeProblem(route: RouteResult): String {
         )
         null -> tr("No route available", "لا يوجد مسار")
     }
+}
+
+/** Why the position is not what it should be, in the language on screen. */
+@Composable
+private fun locationNoticeText(notice: LocationNotice): String = when (notice) {
+    LocationNotice.PERMISSION_MISSING -> tr(
+        "Location permission was not granted, so Point A cannot update",
+        "لم يُمنح إذن الموقع، لذلك لن تتحدث النقطة أ"
+    )
+    LocationNotice.FUSED_FALLBACK -> tr(
+        "The fused location provider is unavailable, using the device GPS",
+        "مزوّد الموقع المدمج غير متاح، ويُستخدم GPS الجهاز"
+    )
+    LocationNotice.NO_PROVIDER -> tr(
+        "This device reports no GPS provider",
+        "هذا الجهاز لا يوفّر مزوّد GPS"
+    )
+    LocationNotice.GPS_OFF -> tr(
+        "GPS is switched off in system settings",
+        "خدمة الموقع مغلقة من إعدادات النظام"
+    )
+    LocationNotice.LISTENER_FAILED -> tr(
+        "Could not start the device GPS listener",
+        "تعذر تشغيل مستقبل GPS في الجهاز"
+    )
+    LocationNotice.GPS_JUMP_IGNORED -> tr(
+        "Ignored an implausible GPS jump",
+        "تم تجاهل قفزة غير معقولة في الموقع"
+    )
+    LocationNotice.MOCK_LOCATION -> tr(
+        "Simulated location detected: this is not real GPS",
+        "تم رصد موقع محاكى: هذا ليس GPS حقيقياً"
+    )
 }

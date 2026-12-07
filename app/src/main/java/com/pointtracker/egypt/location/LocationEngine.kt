@@ -47,8 +47,20 @@ data class LocationState(
     val satellitesUsed: Int = 0,
     val satellitesVisible: Int = 0,
     val engine: String = "idle",
-    val message: String? = null
+    /** Why the position is not what it should be, as a code the screen turns into words. */
+    val notice: LocationNotice? = null
 )
+
+/** Everything the map screen has to be able to say about the position, in either language. */
+enum class LocationNotice {
+    PERMISSION_MISSING,
+    FUSED_FALLBACK,
+    NO_PROVIDER,
+    GPS_OFF,
+    LISTENER_FAILED,
+    GPS_JUMP_IGNORED,
+    MOCK_LOCATION
+}
 
 /**
  * Live GPS acquisition.
@@ -90,14 +102,14 @@ class LocationEngine(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun start(intervalMs: Long = 1000, minDistanceM: Float = 0f, precisionMode: Boolean = false, maxSpeedMps: Double = 4.5) {
         if (!hasPermission()) {
-            _state.value = _state.value.copy(permissionGranted = false, tracking = false, message = "Location permission not granted")
+            _state.value = _state.value.copy(permissionGranted = false, tracking = false, notice = LocationNotice.PERMISSION_MISSING)
             return
         }
         this.intervalMs = intervalMs.coerceIn(500, 60_000)
         this.minDistanceM = minDistanceM
         this.precisionMode = precisionMode
         this.maxSpeedMps = maxSpeedMps
-        _state.value = _state.value.copy(permissionGranted = true, tracking = true, message = null)
+        _state.value = _state.value.copy(permissionGranted = true, tracking = true, notice = null)
 
         startGnssStatus()
         startFused()
@@ -133,7 +145,7 @@ class LocationEngine(private val context: Context) {
             client.requestLocationUpdates(request, callback, Looper.getMainLooper())
             _state.value = _state.value.copy(engine = "fused+gps")
         } catch (t: Throwable) {
-            _state.value = _state.value.copy(engine = "platform", message = "Fused provider unavailable, using device GPS")
+            _state.value = _state.value.copy(engine = "platform", notice = LocationNotice.FUSED_FALLBACK)
         }
         try {
             client.lastLocation.addOnSuccessListener { loc -> loc?.let { handleLocation(it, "fused") } }
@@ -146,14 +158,14 @@ class LocationEngine(private val context: Context) {
         val lm = locationManager ?: return
         if (managerListener != null) return
         if (!lm.allProviders.contains(LocationManager.GPS_PROVIDER)) {
-            _state.value = _state.value.copy(message = "This device reports no GPS provider")
+            _state.value = _state.value.copy(notice = LocationNotice.NO_PROVIDER)
             return
         }
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) = handleLocation(location, location.provider ?: "gps")
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {
-                _state.value = _state.value.copy(message = "GPS is switched off in system settings")
+                _state.value = _state.value.copy(notice = LocationNotice.GPS_OFF)
             }
 
             @Deprecated("Deprecated in Java")
@@ -176,7 +188,7 @@ class LocationEngine(private val context: Context) {
                 Looper.getMainLooper()
             )
         } catch (t: Throwable) {
-            _state.value = _state.value.copy(message = "Could not start the device GPS listener")
+            _state.value = _state.value.copy(notice = LocationNotice.LISTENER_FAILED)
         }
     }
 
@@ -255,7 +267,7 @@ class LocationEngine(private val context: Context) {
             _state.value = current.copy(
                 rejectedCount = current.rejectedCount + 1,
                 lastRejectReason = reason,
-                message = if (reason == "jump") "Ignored an implausible GPS jump" else current.message
+                notice = if (reason == "jump") LocationNotice.GPS_JUMP_IGNORED else current.notice
             )
             return
         }
@@ -266,7 +278,7 @@ class LocationEngine(private val context: Context) {
             displayed = displayed,
             acceptedCount = current.acceptedCount + 1,
             lastRejectReason = null,
-            message = if (position.isMock) "Simulated location detected: this is not real GPS" else null
+            notice = if (position.isMock) LocationNotice.MOCK_LOCATION else null
         )
     }
 

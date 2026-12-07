@@ -24,8 +24,19 @@ data class ImportResult(
     val placesAdded: Int,
     val pathsAdded: Int,
     val skipped: Int,
-    val message: String
+    /** What happened, as a code the screen turns into words in the language on screen. */
+    val notice: ImportNotice,
+    val detail: String = ""
 )
+
+enum class ImportNotice {
+    IMPORTED,
+    NO_PLACES,
+    COULD_NOT_READ,
+    RESTORED,
+    COULD_NOT_READ_BACKUP,
+    RESTORE_FAILED
+}
 
 /**
  * Import and export. Saved places keep their exact stored coordinates in every format; nothing is
@@ -220,7 +231,7 @@ object ImportExport {
             val name = uri.lastPathSegment?.lowercase() ?: ""
             val text = context.contentResolver.openInputStream(uri)?.use { input: InputStream ->
                 input.readBytes().toString(Charsets.UTF_8)
-            } ?: return@withContext ImportResult(0, 0, 0, "Could not read the chosen file")
+            } ?: return@withContext ImportResult(0, 0, 0, ImportNotice.COULD_NOT_READ)
 
             val parsed = when {
                 name.endsWith(".gpx") || text.contains("<gpx") -> parseGpx(text)
@@ -230,7 +241,7 @@ object ImportExport {
                 else -> emptyList()
             }
             if (parsed.isEmpty()) {
-                return@withContext ImportResult(0, 0, 0, "No places found in that file")
+                return@withContext ImportResult(0, 0, 0, ImportNotice.NO_PLACES)
             }
             var added = 0
             var skipped = 0
@@ -253,10 +264,7 @@ object ImportExport {
                 )
                 added++
             }
-            ImportResult(
-                added, 0, skipped,
-                "Imported $added place(s)" + if (skipped > 0) ", skipped $skipped" else ""
-            )
+            ImportResult(added, 0, skipped, ImportNotice.IMPORTED)
         }
 
     suspend fun restoreBackup(context: Context, uri: Uri, db: AppDatabase): ImportResult =
@@ -305,12 +313,12 @@ object ImportExport {
                             zip.closeEntry()
                             entry = zip.nextEntry
                         }
-                        return@withContext ImportResult(places, 0, 0, "Restored $places place(s)")
+                        return@withContext ImportResult(places, 0, 0, ImportNotice.RESTORED)
                     }
                 }
-                ImportResult(0, 0, 0, "Could not read the backup file")
+                ImportResult(0, 0, 0, ImportNotice.COULD_NOT_READ_BACKUP)
             } catch (t: Throwable) {
-                ImportResult(0, 0, 0, "Restore failed: ${t.message}")
+                ImportResult(0, 0, 0, ImportNotice.RESTORE_FAILED, detail = t.message ?: "")
             }
         }
 

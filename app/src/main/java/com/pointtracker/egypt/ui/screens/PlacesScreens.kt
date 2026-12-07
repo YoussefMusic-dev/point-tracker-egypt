@@ -311,7 +311,7 @@ fun PlaceEditScreen(
                 }
                 onAddPhoto(target.absolutePath)
             } catch (t: Throwable) {
-                error = "Could not copy the photo: ${t.message}"
+                error = tr("Could not copy the photo", "تعذر نسخ الصورة")
             }
         }
     }

@@ -214,10 +214,47 @@ private fun AppRoot(vm: AppViewModel) {
         if (wanted.isNotEmpty()) permissionLauncher.launch(wanted.toTypedArray())
     }
 
+    fun importMessage(result: ImportExport.ImportResult): String = when (result.notice) {
+        ImportExport.ImportNotice.IMPORTED -> {
+            val added = result.placesAdded
+            val skipped = result.skipped
+            trStatic(
+                isArabic,
+                "Imported $added place(s)" + if (skipped > 0) ", skipped $skipped" else "",
+                "تم استيراد $added مكان محفوظ" + if (skipped > 0) "، وتم تجاهل $skipped" else ""
+            )
+        }
+        ImportExport.ImportNotice.NO_PLACES -> trStatic(
+            isArabic,
+            "No places found in that file",
+            "لا توجد أماكن في هذا الملف"
+        )
+        ImportExport.ImportNotice.COULD_NOT_READ -> trStatic(
+            isArabic,
+            "Could not read the chosen file",
+            "تعذر قراءة الملف المختار"
+        )
+        ImportExport.ImportNotice.RESTORED -> trStatic(
+            isArabic,
+            "Restored ${result.placesAdded} place(s)",
+            "تمت استعادة ${result.placesAdded} مكان محفوظ"
+        )
+        ImportExport.ImportNotice.COULD_NOT_READ_BACKUP -> trStatic(
+            isArabic,
+            "Could not read the backup file",
+            "تعذر قراءة ملف النسخة الاحتياطية"
+        )
+        ImportExport.ImportNotice.RESTORE_FAILED -> trStatic(
+            isArabic,
+            "The backup could not be restored",
+            "تعذر استعادة النسخة الاحتياطية"
+        )
+    }
+
     fun exportMessage(kind: String, result: Result<Int>) {
         result.fold(
             onSuccess = { count -> vm.setMessage(trStatic(isArabic, "Exported $count saved place(s) as $kind", "تم تصدير $count مكان محفوظ بصيغة $kind")) },
-            onFailure = { error -> vm.setMessage(trStatic(isArabic, "$kind export failed: ${error.message ?: "unknown error"}", "فشل تصدير $kind: ${error.message ?: "خطأ غير معروف"}")) }
+            onFailure = { vm.setMessage(trStatic(isArabic, "$kind export failed: the file could not be written", "فشل تصدير $kind: تعذر كتابة الملف")) }
         )
     }
 
@@ -244,7 +281,7 @@ private fun AppRoot(vm: AppViewModel) {
             scope.launch {
                 ImportExport.exportBackup(context, uri, app.database).fold(
                     onSuccess = { count -> vm.setMessage(trStatic(isArabic, "Backup written with $count saved place(s)", "تم إنشاء نسخة احتياطية فيها $count مكان محفوظ")) },
-                    onFailure = { error -> vm.setMessage(trStatic(isArabic, "Backup failed: ${error.message ?: "unknown error"}", "فشل إنشاء النسخة الاحتياطية: ${error.message ?: "خطأ غير معروف"}")) }
+                    onFailure = { vm.setMessage(trStatic(isArabic, "Backup failed", "فشل إنشاء النسخة الاحتياطية")) }
                 )
             }
         }
@@ -256,7 +293,7 @@ private fun AppRoot(vm: AppViewModel) {
         if (uri != null) {
             scope.launch {
                 val result = ImportExport.importFile(context, uri, app.database)
-                vm.setMessage(result.message)
+                vm.setMessage(importMessage(result))
             }
         }
     }
@@ -267,7 +304,7 @@ private fun AppRoot(vm: AppViewModel) {
         if (uri != null) {
             scope.launch {
                 val result = ImportExport.restoreBackup(context, uri, app.database)
-                vm.setMessage(result.message)
+                vm.setMessage(importMessage(result))
             }
         }
     }

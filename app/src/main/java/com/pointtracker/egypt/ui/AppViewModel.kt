@@ -12,6 +12,8 @@ import com.pointtracker.egypt.data.db.SavedLocation
 import com.pointtracker.egypt.data.db.UserCreatedPath
 import com.pointtracker.egypt.data.db.UserSettings
 import com.pointtracker.egypt.data.map.CatalogEntry
+import com.pointtracker.egypt.data.map.MapPackageException
+import com.pointtracker.egypt.data.map.PackageProblem
 import com.pointtracker.egypt.data.map.DownloadProgress
 import com.pointtracker.egypt.data.repo.LocationWithDistance
 import com.pointtracker.egypt.data.routing.RouteResult
@@ -102,6 +104,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    /** A message in the language the app is set to. */
+    private fun say(english: String, arabic: String): String =
+        if (settings.value.language == "ar") arabic else english
+
+    /** Why a package download or check failed, in the language the app is set to. */
+    private fun packageProblemText(
+        problem: PackageProblem,
+        detail: String = "",
+        packageName: String = ""
+    ): String = when (problem) {
+        PackageProblem.PAUSED -> say("Download paused", "تم إيقاف التنزيل")
+        PackageProblem.CHECKSUM_MISMATCH -> say(
+            "The downloaded file is not the published package, so it was discarded",
+            "الملف الذي نُزّل لا يطابق الحزمة المنشورة، لذلك تم حذفه"
+        )
+        PackageProblem.COULD_NOT_MOVE -> say(
+            "The package could not be moved into place on this phone",
+            "تعذر نقل الحزمة إلى مكانها على هذا الهاتف"
+        )
+        PackageProblem.NO_TILES -> say(
+            "The package holds no map tiles",
+            "الحزمة لا تحتوي على أي بلاطات خريطة"
+        )
+        PackageProblem.HTTP_ERROR -> say(
+            "The server answered with HTTP $detail while fetching $packageName",
+            "أعاد الخادم رمز ${ltr(detail)} أثناء تنزيل $packageName"
+        )
+        PackageProblem.INCOMPLETE -> say(
+            "The download did not complete for $packageName",
+            "لم يكتمل تنزيل $packageName"
+        )
+        PackageProblem.UNREADABLE -> say(
+            "The package could not be opened",
+            "تعذر فتح الحزمة"
+        )
+        PackageProblem.NONE -> say("Download failed", "فشل التنزيل")
+    }
 
     private val _precision = MutableStateFlow(PrecisionSession())
     val precision: StateFlow<PrecisionSession> = _precision.asStateFlow()
@@ -254,7 +294,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     RouteResult(
                         emptyList(), 0.0, 0.0, emptyList(),
                         error = com.pointtracker.egypt.data.routing.RouteError.NO_MAP_DATA,
-                        errorDetail = "No offline map package covers this area yet. Open Offline Maps and install one."
+                        errorDetail = null
                     )
                 } else {
                     router.route(
@@ -293,7 +333,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         navigation.setDestination(destination, _route.value)
         sessionId = UUID.randomUUID().toString()
         if (position.let { Geo.distanceMeters(it.lat, it.lon, destination.lat, destination.lon) } < settings.value.arrivalRadiusM) {
-            _message.value = "You are already within the arrival radius of Point B"
+            _message.value = say(
+                "You are already within the arrival radius of Point B",
+                "أنت بالفعل داخل نطاق الوصول إلى النقطة ب"
+            )
         }
     }
 
@@ -368,13 +411,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val finalLat = lat ?: position?.lat
             val finalLon = lon ?: position?.lon
             if (finalLat == null || finalLon == null) {
-                _message.value = "No GPS position yet, so nothing was saved"
+                _message.value = say(
+                    "No GPS position yet, so nothing was saved",
+                    "لا توجد إشارة موقع بعد، لذلك لم يُحفظ شيء"
+                )
                 onDone(null)
                 return@launch
             }
             val near = repo.nearDuplicates(finalLat, finalLon, 2.0)
             val item = repo.newLocation(
-                name = name.ifBlank { "Point ${places.value.size + 1}" },
+                name = name.ifBlank {
+                    val n = places.value.size + 1
+                    say("Point $n", "نقطة $n")
+                },
                 lat = finalLat,
                 lon = finalLon,
                 accuracyM = accuracyM ?: position?.accuracyM,
@@ -392,9 +441,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 compoundId = compoundId
             )
             _message.value = if (near.isEmpty())
-                "Saved: ${item.name}"
+                say("Saved: ${item.name}", "تم الحفظ: ${item.name}")
             else
-                "Saved: ${item.name}. It sits within 2 m of ${near.size} other saved place(s); both are kept as separate points."
+                say(
+                    "Saved: ${item.name}. It sits within 2 m of ${near.size} other saved place(s); both are kept as separate points.",
+                    "تم الحفظ: ${item.name}. يقع على بُعد أقل من مترين من ${ltr("${near.size}")} أماكن محفوظة أخرى، وكلها تبقى نقاطاً مستقلة."
+                )
             onDone(item)
         }
     }
@@ -403,7 +455,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.saveSettings(updated)
             startLocation(updated)
-            _message.value = "Settings saved"
+            _message.value = say("Settings saved", "تم حفظ الإعدادات")
         }
     }
 
@@ -413,7 +465,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _pointB.value = null
             _route.value = null
             navigation.stop()
-            _message.value = "Deleted all saved places, compounds, routes and walking history from this phone. Offline map packages were kept."
+            _message.value = say(
+                "Deleted all saved places, compounds, routes and walking history from this phone. Offline map packages were kept.",
+                "تم حذف كل الأماكن المحفوظة والمجمعات والمسارات وسجل المشي من هذا الهاتف. بقيت حزم الخرائط بدون إنترنت كما هي."
+            )
             onDone()
         }
     }
@@ -423,8 +478,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             repo.saveLocation(item)
             photoPaths.forEach { repo.addPhoto(item.id, it) }
             val near = repo.nearDuplicates(item.lat, item.lon, 2.0).filter { it.id != item.id }
-            _message.value = if (near.isEmpty()) "Saved: ${item.name}"
-            else "Saved: ${item.name}. Kept separate from ${near.size} nearby saved point(s)."
+            _message.value = if (near.isEmpty())
+                say("Saved: ${item.name}", "تم الحفظ: ${item.name}")
+            else
+                say(
+                    "Saved: ${item.name}. Kept separate from ${near.size} nearby saved point(s).",
+                    "تم الحفظ: ${item.name}. بقي مستقلاً عن ${ltr("${near.size}")} نقاط محفوظة قريبة."
+                )
             onDone()
         }
     }
@@ -444,7 +504,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.deleteLocation(item.id)
             if (_pointB.value?.locationId == item.id) clearPointB()
-            _message.value = "Deleted ${item.name}"
+            _message.value = say("Deleted ${item.name}", "تم حذف ${item.name}")
             onDone()
         }
     }
@@ -485,10 +545,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 mapRepository.reconcile()
                 mapData.reload(mapRepository.installedFiles())
                 _mapVersion.value = mapData.dataVersion
-                _message.value = "${entry.name} installed and verified"
+                _message.value = say(
+                    "${entry.name} installed and verified",
+                    "تم تثبيت ${entry.name} والتحقق منه"
+                )
                 recalculateRoute()
             } else {
-                _message.value = result.exceptionOrNull()?.message ?: "Download failed"
+                val failure = result.exceptionOrNull()
+                _message.value = if (failure is MapPackageException) {
+                    packageProblemText(failure.problem, failure.detail, failure.packageName)
+                } else {
+                    say("Download failed", "فشل التنزيل")
+                }
             }
         }
     }
@@ -501,14 +569,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             mapRepository.reconcile()
             mapData.reload(mapRepository.installedFiles())
             _mapVersion.value = mapData.dataVersion
-            _message.value = "Package removed"
+            _message.value = say("Package removed", "تم حذف الحزمة")
         }
     }
 
     fun verifyPackage(id: String) {
         viewModelScope.launch {
-            val (ok, detail) = mapRepository.verify(id)
-            _message.value = if (ok) "Package verified: $detail" else "Package problem: $detail"
+            val check = mapRepository.verify(id)
+            _message.value = if (check.ok) {
+                say(
+                    "Package verified: ${check.tiles} tiles",
+                    "تم التحقق من الحزمة: ${ltr("${check.tiles}")} بلاطة"
+                )
+            } else {
+                packageProblemText(check.problem)
+            }
         }
     }
 

@@ -207,13 +207,13 @@ class MapPackageRepository(
                 if (!flag.get()) {
                     _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, part.length(), total, false, paused = true))
                     if (existingRow != null) dao.upsert(existingRow.copy(state = "paused", installedSizeBytes = part.length()))
-                    return@withContext Result.failure(IllegalStateException("Download paused"))
+                    return@withContext Result.failure(MapPackageException(PackageProblem.PAUSED, packageName = entry.name))
                 }
                 fetchInto(partUrl, part, offset, total, flag, entry.id, entry.name, index + 1, urls.size)
                 if (!flag.get()) {
                     _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, part.length(), total, false, paused = true))
                     if (existingRow != null) dao.upsert(existingRow.copy(state = "paused", installedSizeBytes = part.length()))
-                    return@withContext Result.failure(IllegalStateException("Download paused"))
+                    return@withContext Result.failure(MapPackageException(PackageProblem.PAUSED, packageName = entry.name))
                 }
                 offset = part.length()
                 resumeFile.writeText(JSONObject().put("part", index + 1).put("offset", offset).toString())
@@ -222,16 +222,16 @@ class MapPackageRepository(
                 val digest = sha256(part)
                 if (!digest.equals(entry.sha256, ignoreCase = true)) {
                     part.delete()
-                    throw IllegalStateException("Checksum mismatch: the downloaded file is not the published package")
+                    throw MapPackageException(PackageProblem.CHECKSUM_MISMATCH, packageName = entry.name)
                 }
             }
             if (target.exists()) target.delete()
-            if (!part.renameTo(target)) throw IllegalStateException("Could not move the package into place")
+            if (!part.renameTo(target)) throw MapPackageException(PackageProblem.COULD_NOT_MOVE, packageName = entry.name)
             // verify the package actually opens before declaring it installed
             val pkg = RegionPackage(target)
             val tileCount = pkg.manifest.tiles.size
             pkg.close()
-            if (tileCount == 0) throw IllegalStateException("Package contains no map tiles")
+            if (tileCount == 0) throw MapPackageException(PackageProblem.NO_TILES, packageName = entry.name)
             dao.upsert(
                 OfflineMapPackage(
                     id = entry.id,
@@ -290,7 +290,7 @@ class MapPackageRepository(
             }
             val code = conn.responseCode
             if (code !in 200..299) {
-                throw IllegalStateException("Server returned HTTP $code while fetching ${if (partCount > 1) "part $partNumber of $partCount of " else ""}$name")
+                throw MapPackageException(PackageProblem.HTTP_ERROR, detail = code.toString(), packageName = name)
             }
             if (code == 200) {
                 // the server ignored the range, so this part has to start over
@@ -302,7 +302,7 @@ class MapPackageRepository(
             if (!flag.get()) return
             if (part.length() > offset) return
         }
-        throw IllegalStateException("Download did not complete for $name")
+        throw MapPackageException(PackageProblem.INCOMPLETE, packageName = name)
     }
 
     private fun copyWithProgress(
@@ -345,25 +345,61 @@ class MapPackageRepository(
     }
 
     /** Integrity check available from the map manager. */
-    suspend fun verify(packageId: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+    suspend fun verify(packageId: String): PackageCheck = withContext(Dispatchers.IO) {
         val file = packageFile(packageId)
-        if (!file.exists()) return@withContext Pair(false, "File is missing")
+        if (!file.exists()) return@withContext PackageCheck(false, PackageProblem.UNREADABLE)
         val row = db.offlineMapPackageDao().byId(packageId)
         val expected = row?.checksum?.takeIf { it.isNotBlank() }
         if (expected != null) {
             val actual = sha256(file)
-            if (!actual.equals(expected, ignoreCase = true)) return@withContext Pair(false, "Checksum does not match the published package")
+            if (!actual.equals(expected, ignoreCase = true)) {
+                return@withContext PackageCheck(false, PackageProblem.CHECKSUM_MISMATCH)
+            }
         }
         return@withContext try {
             val pkg = RegionPackage(file)
             val tiles = pkg.manifest.tiles.size
             pkg.close()
-            if (tiles == 0) Pair(false, "Package holds no tiles") else Pair(true, "$tiles tiles verified")
+            if (tiles == 0) PackageCheck(false, PackageProblem.NO_TILES)
+            else PackageCheck(true, PackageProblem.NONE, tiles)
         } catch (t: Throwable) {
-            Pair(false, t.message ?: "Package could not be opened")
+            PackageCheck(false, PackageProblem.UNREADABLE)
         }
     }
 }
+
+/** Why a package could not be installed or checked, as a code the screen turns into words. */
+enum class PackageProblem {
+    NONE,
+    PAUSED,
+    CHECKSUM_MISMATCH,
+    COULD_NOT_MOVE,
+    NO_TILES,
+    HTTP_ERROR,
+    INCOMPLETE,
+    UNREADABLE
+}
+
+/** A download or install that failed, carrying the reason rather than a finished English sentence. */
+class MapPackageException(
+    val problem: PackageProblem,
+    val detail: String = "",
+    val packageName: String = ""
+) : Exception(
+    when {
+        packageName.isNotEmpty() && detail.isNotEmpty() -> "$problem $packageName ($detail)"
+        packageName.isNotEmpty() -> "$problem $packageName"
+        detail.isNotEmpty() -> "$problem ($detail)"
+        else -> "$problem"
+    }
+)
+
+/** The result of checking a package that is already on the phone. */
+data class PackageCheck(
+    val ok: Boolean,
+    val problem: PackageProblem = PackageProblem.NONE,
+    val tiles: Int = 0
+)
 
 data class CatalogEntry(
     val id: String,

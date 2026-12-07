@@ -54,6 +54,6 @@ class MapDownloadE2ETest {
         assertEquals(entry.sizeBytes, row?.installedSizeBytes)
 
         val verified = repo.verify(entry.id)
-        assertTrue("verify said: " + verified.second, verified.first)
+        assertTrue("verify said: " + verified.problem, verified.ok)
     }
 }
