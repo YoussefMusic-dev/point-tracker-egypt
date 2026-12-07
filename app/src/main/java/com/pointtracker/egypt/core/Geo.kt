@@ -143,10 +143,13 @@ object Geo {
         return Math.toDegrees(atan2(0.5 * (Math.exp(n) - Math.exp(-n)), 1.0))
     }
 
+    /** Keeps a value a left-to-right run so Arabic text cannot reorder it. */
+    private fun iso(text: String): String = "\u2066" + text + "\u2069"
+
     /** Distance text: one decimal under 10 m, whole metres to 999 m, km with metres above. */
     fun formatDistance(meters: Double?, oneDecimalUnder10: Boolean = true): String {
         if (meters == null || meters.isNaN()) return "--"
-        return when {
+        return iso(when {
             meters < 10.0 -> if (oneDecimalUnder10)
                 String.format(Locale.US, "%.1f m", meters)
             else
@@ -154,29 +157,29 @@ object Geo {
             meters < 1000.0 -> String.format(Locale.US, "%.0f m", meters)
             meters < 10000.0 -> String.format(Locale.US, "%.2f km", meters / 1000.0)
             else -> String.format(Locale.US, "%.1f km", meters / 1000.0)
-        }
+        })
     }
 
     fun formatKmAndMeters(meters: Double): String {
-        if (meters < 1000.0) return String.format(Locale.US, "%.0f m", meters)
+        if (meters < 1000.0) return iso(String.format(Locale.US, "%.0f m", meters))
         val km = (meters / 1000.0).toInt()
         val rest = (meters - km * 1000.0).toInt()
-        return "$km km $rest m"
+        return iso("$km km $rest m")
     }
 
     /** Full precision coordinate text: 7 decimals is ~1.1 cm at the equator. */
     fun formatCoord(value: Double): String = String.format(Locale.US, "%.7f", value)
 
     fun formatLatLon(lat: Double, lon: Double): String =
-        String.format(Locale.US, "%.7f, %.7f", lat, lon)
+        iso(String.format(Locale.US, "%.7f, %.7f", lat, lon))
 
     fun formatAccuracy(meters: Float?): String =
-        if (meters == null || meters <= 0f) "--" else String.format(Locale.US, "±%.1f m", meters)
+        if (meters == null || meters <= 0f) "--" else iso(String.format(Locale.US, "±%.1f m", meters))
 
     fun formatDuration(seconds: Long): String {
         val s = seconds.coerceAtLeast(0)
         val h = s / 3600
         val m = (s % 3600) / 60
-        return if (h > 0) String.format(Locale.US, "%d h %02d min", h, m) else String.format(Locale.US, "%d min", m)
+        return iso(if (h > 0) String.format(Locale.US, "%d h %02d min", h, m) else String.format(Locale.US, "%d min", m))
     }
 }

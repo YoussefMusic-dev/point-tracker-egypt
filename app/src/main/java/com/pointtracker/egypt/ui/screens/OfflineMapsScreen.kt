@@ -47,6 +47,7 @@ import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointGreen
 import com.pointtracker.egypt.ui.theme.PointRed
 import com.pointtracker.egypt.ui.kindLabel
+import com.pointtracker.egypt.ui.ltr
 import com.pointtracker.egypt.ui.packageLabel
 import com.pointtracker.egypt.ui.tr
 import java.util.Locale
@@ -97,7 +98,7 @@ fun OfflineMapsScreen(
                     Text(tr("Installed offline data", "البيانات المحفوظة"), style = MaterialTheme.typography.titleMedium)
                     KeyValueRow(
                         tr("Total on this phone", "الإجمالي على الهاتف"),
-                        String.format(Locale.US, "%.1f MB", totalBytes / 1_000_000.0)
+                        ltr(String.format(Locale.US, "%.1f MB", totalBytes / 1_000_000.0))
                     )
                     KeyValueRow(tr("Packages installed", "الحزم المثبتة"), installedIds.size.toString())
                     Spacer(Modifier.height(6.dp))
@@ -106,7 +107,7 @@ fun OfflineMapsScreen(
                     Text(
                         tr(
                             "Map data © OpenStreetMap contributors, ODbL 1.0. Each package contains the street geometry and the pedestrian routing network for its area. A package only counts as installed when its file is on the phone and passes its checksum.",
-                            "بيانات الخريطة © مساهمو OpenStreetMap، رخصة ODbL 1.0. كل حزمة تحتوي شكل الشوارع وشبكة مسارات المشي لمنطقتها. لا تُحتسب الحزمة مثبتة إلا إذا كان ملفها على الهاتف ومطابقاً لبصمتها."
+                            "بيانات الخريطة © مساهمو OpenStreetMap، رخصة " + ltr("ODbL 1.0") + ". كل حزمة تحتوي شكل الشوارع وشبكة مسارات المشي لمنطقتها. لا تُحتسب الحزمة مثبتة إلا إذا كان ملفها على الهاتف ومطابقاً لبصمتها."
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -142,7 +143,7 @@ fun OfflineMapsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(packageLabel(entry.id, entry.name), style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        String.format(Locale.US, "%.1f MB", entry.sizeBytes / 1_000_000.0) +
+                                        ltr(String.format(Locale.US, "%.1f MB", entry.sizeBytes / 1_000_000.0)) +
                                             " · " + kindLabel(entry.kind),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -197,11 +198,11 @@ fun OfflineMapsScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Text(
-                                    String.format(
+                                    ltr(String.format(
                                         Locale.US, "%.1f / %.1f MB",
                                         prog.bytesDownloaded / 1_000_000.0,
                                         prog.totalBytes / 1_000_000.0
-                                    ),
+                                    )),
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }

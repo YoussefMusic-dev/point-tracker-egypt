@@ -1,6 +1,7 @@
 package com.pointtracker.egypt.ui
 
 import androidx.compose.runtime.Composable
+import com.pointtracker.egypt.data.db.LocationCategory
 
 /**
  * Arabic names for the map packages. The catalogue is data and stays in one language; this is a
@@ -47,3 +48,20 @@ fun kindLabel(kind: String): String = when (kind) {
     "region" -> tr("region", "منطقة")
     else -> kind
 }
+
+private val arabicCategoryNames = mapOf(
+    "cat-gate" to "بوابة",
+    "cat-building" to "مبنى",
+    "cat-entrance" to "مدخل",
+    "cat-parking" to "جراج",
+    "cat-shop" to "متجر",
+    "cat-food" to "أكل",
+    "cat-facility" to "مرفق",
+    "cat-meeting" to "نقطة لقاء",
+    "cat-other" to "أخرى"
+)
+
+/** The category name to show, in the language of the interface. */
+@Composable
+fun categoryLabel(category: LocationCategory): String =
+    if (LocalArabic.current) arabicCategoryNames[category.id] ?: category.name else category.name

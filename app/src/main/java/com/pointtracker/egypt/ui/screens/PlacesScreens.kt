@@ -6,6 +6,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pointtracker.egypt.core.Geo
 import com.pointtracker.egypt.data.db.LocationCategory
+import com.pointtracker.egypt.ui.categoryLabel
 import com.pointtracker.egypt.data.db.LocationPhoto
 import com.pointtracker.egypt.data.db.SavedLocation
 import com.pointtracker.egypt.data.repo.LocationWithDistance
@@ -122,7 +124,10 @@ fun SavedPlacesScreen(
                 singleLine = true
             )
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp)
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -162,7 +167,7 @@ fun SavedPlacesScreen(
                 categories.take(6).forEach { category ->
                     AssistChip(
                         onClick = { categoryFilter = if (categoryFilter == category.id) null else category.id },
-                        label = { Text(category.name) }
+                        label = { Text(categoryLabel(category), maxLines = 1, softWrap = false) }
                     )
                 }
             }
@@ -179,7 +184,7 @@ fun SavedPlacesScreen(
                     items(filtered, key = { it.location.id }) { entry ->
                         PlaceRow(
                             entry = entry,
-                            categoryName = categories.firstOrNull { it.id == entry.location.categoryId }?.name,
+                            categoryName = categories.firstOrNull { it.id == entry.location.categoryId }?.let { categoryLabel(it) },
                             onClick = { onOpenPlace(entry.location) },
                             onSetB = { onSetAsPointB(entry.location) },
                             onDelete = { pendingDelete = entry.location }

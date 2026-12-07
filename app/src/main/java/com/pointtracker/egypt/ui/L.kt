@@ -15,3 +15,13 @@ fun tr(english: String, arabic: String): String = if (LocalArabic.current) arabi
 
 fun trStatic(arabic: Boolean, english: String, arabicText: String): String =
     if (arabic) arabicText else english
+
+private const val LRI = "\u2066"
+private const val PDI = "\u2069"
+
+/**
+ * Wraps a value so an Arabic paragraph cannot reorder it. Coordinates, sizes and speeds are
+ * left-to-right runs; without this the bidi algorithm puts the minus sign in the wrong place and
+ * flips latitude and longitude around.
+ */
+fun ltr(text: String): String = LRI + text + PDI

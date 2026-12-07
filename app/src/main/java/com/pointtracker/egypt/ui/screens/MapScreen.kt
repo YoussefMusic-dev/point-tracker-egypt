@@ -61,6 +61,7 @@ import com.pointtracker.egypt.ui.theme.PointAmber
 import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointGreen
 import com.pointtracker.egypt.ui.theme.PointRed
+import com.pointtracker.egypt.ui.ltr
 import com.pointtracker.egypt.ui.tr
 
 @Composable
@@ -347,7 +348,7 @@ fun MapScreen(
         TextEntryDialog(
             title = tr("Enter Point B coordinates", "أدخل إحداثيات النقطة ب"),
             label = tr("latitude, longitude", "خط العرض، خط الطول"),
-            initial = pointB?.let { "${Geo.formatCoord(it.lat)}, ${Geo.formatCoord(it.lon)}" } ?: "",
+            initial = pointB?.let { ltr("${Geo.formatCoord(it.lat)}, ${Geo.formatCoord(it.lon)}") } ?: "",
             onConfirm = { text ->
                 val parts = text.split(",").map { it.trim() }
                 val lat = parts.getOrNull(0)?.toDoubleOrNull()

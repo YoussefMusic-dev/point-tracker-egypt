@@ -73,6 +73,7 @@ import com.pointtracker.egypt.ui.screens.RoutesScreen
 import com.pointtracker.egypt.ui.screens.SavedPlacesScreen
 import com.pointtracker.egypt.ui.screens.SettingsScreen
 import com.pointtracker.egypt.ui.theme.PointTrackerTheme
+import com.pointtracker.egypt.ui.ltr
 import com.pointtracker.egypt.ui.packageLabel
 import com.pointtracker.egypt.ui.tr
 import kotlinx.coroutines.launch
@@ -274,7 +275,7 @@ private fun AppRoot(vm: AppViewModel) {
         }
     }
 
-    fun sizeText(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0)
+    fun sizeText(bytes: Long): String = ltr(String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0))
 
     if (firstRunPrompt) {
         val position = locationState.displayed
