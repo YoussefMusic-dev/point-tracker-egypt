@@ -496,7 +496,7 @@ private fun AppRoot(vm: AppViewModel) {
                         selected = tab == TAB_COMPOUNDS,
                         onClick = { tab = TAB_COMPOUNDS },
                         icon = { Icon(Icons.Filled.Star, contentDescription = null) },
-                        label = { Text(tr("Compounds", "المجمعات")) }
+                        label = { Text(tr("Compounds", "المجموعات")) }
                     )
                     NavigationBarItem(
                         selected = tab == TAB_HISTORY,
@@ -586,13 +586,13 @@ private fun AppRoot(vm: AppViewModel) {
                                     lat = position?.lat ?: 0.0,
                                     lon = position?.lon ?: 0.0
                                 )
-                                vm.setMessage(trStatic(isArabic, "Created compound ${compound.name}", "تم إنشاء المجمع ${compound.name}"))
+                                vm.setMessage(trStatic(isArabic, "Created compound ${compound.name}", "تم إنشاء المجموعة ${compound.name}"))
                             }
                         },
                         onDeleteCompound = { compound: Compound ->
                             scope.launch {
                                 app.repository.compounds.deleteById(compound.id)
-                                vm.setMessage(trStatic(isArabic, "Deleted compound ${compound.name}", "تم حذف المجمع ${compound.name}"))
+                                vm.setMessage(trStatic(isArabic, "Deleted compound ${compound.name}", "تم حذف المجموعة ${compound.name}"))
                             }
                         },
                         onAddPlaceInCompound = { compound: Compound -> openNewPlace(compound.id) },

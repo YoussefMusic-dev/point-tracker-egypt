@@ -253,7 +253,7 @@ fun SettingsScreen(
                 InfoBanner(
                     tr(
                         "Offline routing uses OpenStreetMap footpaths plus any paths you draw yourself. Where OpenStreetMap has no footpath inside a compound, the app says so and asks you to draw one instead of inventing a route.",
-                        "التوجيه بدون إنترنت يستخدم مسارات المشي في OpenStreetMap بالإضافة إلى المسارات التي ترسمها. حيث لا توجد مسارات في OpenStreetMap داخل المجمع، يقول التطبيق ذلك ويطلب منك رسمها بدل اختراع مسار."
+                        "التوجيه بدون إنترنت يستخدم مسارات المشي في OpenStreetMap بالإضافة إلى المسارات التي ترسمها. حيث لا توجد مسارات في OpenStreetMap داخل المجموعة، يقول التطبيق ذلك ويطلب منك رسمها بدل اختراع مسار."
                     ),
                     color = PointAmber
                 )
@@ -276,7 +276,7 @@ fun SettingsScreen(
             title = tr("Delete all local data?", "حذف كل البيانات المحلية؟"),
             text = tr(
                 "Saved places, compound paths, walks and GPS history on this phone will be deleted. Downloaded map packages are not touched. This cannot be undone.",
-                "سيتم حذف الأماكن المحفوظة ومسارات المجمعات والمشاوير وسجل GPS من هذا الهاتف. لن تُحذف حزم الخرائط المحملة. لا يمكن التراجع."
+                "سيتم حذف الأماكن المحفوظة ومسارات المجموعات والمشاوير وسجل GPS من هذا الهاتف. لن تُحذف حزم الخرائط المحملة. لا يمكن التراجع."
             ),
             onConfirm = {
                 onDeleteAll()

@@ -83,20 +83,20 @@ fun CompoundsScreen(
 
     if (open == null) {
         Scaffold(
-            topBar = { TopAppBar(title = { Text(tr("My compounds", "مجمعاتي")) }) },
+            topBar = { TopAppBar(title = { Text(tr("My compounds", "مجموعاتي")) }) },
             floatingActionButton = {
                 FloatingActionButton(onClick = { showCreate = true }, containerColor = PointPurple) {
-                    Icon(Icons.Filled.Add, contentDescription = tr("New compound", "مجمع جديد"), tint = Color.White)
+                    Icon(Icons.Filled.Add, contentDescription = tr("New compound", "مجموعة جديدة"), tint = Color.White)
                 }
             }
         ) { padding ->
             Column(modifier = Modifier.fillMaxSize().padding(padding).padding(12.dp)) {
                 if (compounds.isEmpty()) {
                     EmptyState(
-                        tr("No compounds yet", "لا توجد مجمعات بعد"),
+                        tr("No compounds yet", "لا توجد مجموعات بعد"),
                         tr(
                             "Create one for a compound, mall, resort or building you walk inside, then add its points and the paths between them.",
-                            "أنشئ مجمعاً لموقع تمشي داخله، ثم أضف نقاطه والمسارات بينها."
+                            "أنشئ مجموعة لمكان تتجول فيه، ثم أضف نقاطها والمسارات بينها."
                         )
                     )
                 } else {
@@ -172,7 +172,7 @@ fun CompoundsScreen(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     emptyMessage = tr(
                         "No offline street map here. Your own compound points and paths are still shown and used for routing.",
-                        "لا توجد خريطة شوارع هنا. نقاطك ومساراتك داخل المجمع تظهر وتُستخدم في التوجيه."
+                        "لا توجد خريطة شوارع هنا. نقاطك ومساراتك داخل المجموعة تظهر وتُستخدم في التوجيه."
                     )
                 )
                 Column(
@@ -193,7 +193,7 @@ fun CompoundsScreen(
                     InfoBanner(
                         tr(
                             "Paths you draw are the only way this compound is navigated. Nothing is invented: if two of your points are not joined, the router says so.",
-                            "المسارات التي ترسمها هي الطريقة الوحيدة للتوجيه داخل المجمع. لا يتم اختراع أي مسار: إذا لم تكن نقطتان متصلتين سيقول المسار ذلك."
+                            "المسارات التي ترسمها هي الطريقة الوحيدة للتوجيه داخل المجموعة. لا يتم اختراع أي مسار: إذا لم تكن نقطتان متصلتين سيقول المسار ذلك."
                         ),
                         color = PointPurple
                     )
@@ -245,8 +245,8 @@ fun CompoundsScreen(
 
     if (showCreate) {
         TextEntryDialog(
-            title = tr("New compound", "مجمع جديد"),
-            label = tr("Compound name", "اسم المجمع"),
+            title = tr("New compound", "مجموعة جديدة"),
+            label = tr("Compound name", "اسم المجموعة"),
             onConfirm = { name ->
                 if (name.isNotBlank()) onCreateCompound(name)
                 showCreate = false
@@ -257,10 +257,10 @@ fun CompoundsScreen(
 
     pendingDeleteCompound?.let { compound ->
         ConfirmDialog(
-            title = tr("Delete this compound?", "حذف هذا المجمع؟"),
+            title = tr("Delete this compound?", "حذف هذه المجموعة؟"),
             text = tr(
                 "The compound and its paths will be removed. Its saved points stay in Saved Places.",
-                "سيُحذف المجمع ومساراته. تبقى نقاطه في الأماكن المحفوظة."
+                "ستُحذف المجموعة ومساراتها. تبقى نقاطها في الأماكن المحفوظة."
             ),
             onConfirm = {
                 onDeleteCompound(compound)
