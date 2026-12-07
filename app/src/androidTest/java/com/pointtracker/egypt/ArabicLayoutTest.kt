@@ -69,7 +69,7 @@ class ArabicLayoutTest {
 
     private fun firstRunOfferVisible(): Boolean =
         compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isNotEmpty() ||
-            compose.onAllNodesWithText("ثبّت خريطة للبدء").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("حمّل خريطة للبدء").fetchSemanticsNodes().isNotEmpty()
 
     private fun clickAnyOfText(labels: List<String>): Boolean {
         for (label in labels) {

@@ -85,7 +85,12 @@ private class MapGeometry(
 private class MapPoi(val east: Float, val north: Float, val kind: Int)
 private class MapLabel(val east: Float, val north: Float, val text: String)
 
-private fun buildGeometry(tiles: List<MapTile>, mPerPx: Double): MapGeometry {
+private fun buildGeometry(
+    tiles: List<MapTile>,
+    mPerPx: Double,
+    fallbackLat: Double,
+    fallbackLon: Double
+): MapGeometry {
     var latSum = 0.0
     var lonSum = 0.0
     var counted = 0
@@ -98,8 +103,8 @@ private fun buildGeometry(tiles: List<MapTile>, mPerPx: Double): MapGeometry {
             break
         }
     }
-    val anchorLat = if (counted > 0) latSum / counted else 0.0
-    val anchorLon = if (counted > 0) lonSum / counted else 0.0
+    val anchorLat = if (counted > 0) latSum / counted else fallbackLat
+    val anchorLon = if (counted > 0) lonSum / counted else fallbackLon
     val cosLat = cos(Math.toRadians(anchorLat)).coerceAtLeast(0.15)
     val metersPerDegLon = METERS_PER_DEG_LAT * cosLat
 
@@ -266,13 +271,13 @@ fun OfflineMapView(
             tiles.add(tile)
             if (!published && tiles.size >= 6) {
                 published = true
-                val built = withContext(Dispatchers.Default) { buildGeometry(tiles.toList(), camera.metersPerPixel) }
+                val built = withContext(Dispatchers.Default) { buildGeometry(tiles.toList(), camera.metersPerPixel, camera.lat, camera.lon) }
                 if (!isActive) return@LaunchedEffect
                 geometry = built
                 loading = false
             }
         }
-        val built = withContext(Dispatchers.Default) { buildGeometry(tiles, camera.metersPerPixel) }
+        val built = withContext(Dispatchers.Default) { buildGeometry(tiles, camera.metersPerPixel, camera.lat, camera.lon) }
         if (!isActive) return@LaunchedEffect
         geometry = built
         loading = false
