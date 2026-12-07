@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -365,6 +366,9 @@ fun OfflineMapView(
     }
 
     val colors = MaterialTheme.colorScheme
+    // The gesture handlers below must not be restarted when the camera moves: restarting them
+    // cancels the gesture in progress, which is what made panning and pinching feel broken.
+    val liveCamera by rememberUpdatedState(camera)
 
     Box(modifier = modifier) {
         Canvas(
@@ -373,21 +377,24 @@ fun OfflineMapView(
                 .background(if (colors.background.luminance() > 0.5f) Color(0xFFF3F1EC) else Color(0xFF14181C))
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        val cosLat = cos(Math.toRadians(camera.lat)).coerceAtLeast(0.15)
-                        val dLat = (pan.y * camera.metersPerPixel) / METERS_PER_DEG_LAT
-                        val dLon = (pan.x * camera.metersPerPixel) / (METERS_PER_DEG_LAT * cosLat)
-                        val zoomed = camera.zoomed(zoom.toDouble())
-                        onCameraChange(zoomed.withCenter(camera.lat + dLat, camera.lon - dLon))
+                        val cam = liveCamera
+                        val cosLat = cos(Math.toRadians(cam.lat)).coerceAtLeast(0.15)
+                        val dLat = (pan.y * cam.metersPerPixel) / METERS_PER_DEG_LAT
+                        val dLon = (pan.x * cam.metersPerPixel) / (METERS_PER_DEG_LAT * cosLat)
+                        val zoomed = cam.zoomed(zoom.toDouble())
+                        onCameraChange(zoomed.withCenter(cam.lat + dLat, cam.lon - dLon))
                     }
                 }
-                .pointerInput(camera) {
+                .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { offset ->
-                            val geo = screenToGeo(offset.x, offset.y, camera, Size(size.width.toFloat(), size.height.toFloat()))
+                            val cam = liveCamera
+                            val geo = screenToGeo(offset.x, offset.y, cam, Size(size.width.toFloat(), size.height.toFloat()))
                             onTap?.invoke(geo.first, geo.second)
                         },
                         onLongPress = { offset ->
-                            val geo = screenToGeo(offset.x, offset.y, camera, Size(size.width.toFloat(), size.height.toFloat()))
+                            val cam = liveCamera
+                            val geo = screenToGeo(offset.x, offset.y, cam, Size(size.width.toFloat(), size.height.toFloat()))
                             onLongPress?.invoke(geo.first, geo.second)
                         }
                     )
@@ -551,6 +558,19 @@ fun OfflineMapView(
                 drawCircle(color = Color.White, radius = 12f, center = p)
                 drawCircle(color = PointBlue, radius = 8f, center = p)
                 drawCircle(color = Color.White, radius = 3f, center = p)
+            }
+
+            // the pair itself, so A and B are never both on the map with nothing joining them
+            pointA?.let { a ->
+                pointB?.let { b ->
+                    drawLine(
+                        color = PointPurple.copy(alpha = 0.85f),
+                        start = project(a.lat, a.lon),
+                        end = project(b.lat, b.lon),
+                        strokeWidth = 4f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 12f), 0f)
+                    )
+                }
             }
 
             // Point B

@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,7 +99,9 @@ class MainActivity : ComponentActivity() {
             val settings by vm.settings.collectAsState()
             val dark = if (settings.followSystemTheme) isSystemInDarkTheme() else settings.darkTheme
             PointTrackerTheme(darkTheme = dark, arabic = settings.language == "ar") {
-                AppRoot(vm)
+                Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                    AppRoot(vm)
+                }
             }
         }
     }
