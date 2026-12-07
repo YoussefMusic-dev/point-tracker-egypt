@@ -178,6 +178,15 @@ private fun buildGeometry(
     val labels = ArrayList<MapLabel>()
 
     // detail that is invisible at country or city scale is skipped instead of drawn
+    if (com.pointtracker.egypt.BuildConfig.DEBUG) {
+        val firstLine = tiles.firstOrNull()?.lines?.firstOrNull()
+        android.util.Log.i(
+            "MAP",
+            "build tiles=" + tiles.size + " anchor=" + anchorLat + "," + anchorLon +
+                " firstLinePoints=" + (firstLine?.points?.take(6)?.joinToString(",") ?: "none")
+        )
+    }
+
     val drawBuildings = mPerPx < 2.5
     val drawMinorPaths = mPerPx < 4.0
     val drawResidential = mPerPx < 8.0
@@ -356,6 +365,8 @@ fun OfflineMapView(
                     " refs=" + refs.size + " tiles=" + tiles.size + " segments=" + built.segmentCount +
                     " roadsEmpty=" + built.roads.isEmpty() + " pois=" + built.pois.size +
                     " roadChunks=" + built.roads.size + " buildingChunks=" + built.buildings.size +
+                    " camEast=" + camEast + " camNorth=" + camNorth +
+                    " anchor=" + built.anchorLat + "," + built.anchorLon +
                     " roadBounds=" + built.roads.firstOrNull()?.getBounds() +
                     " buildingBounds=" + built.buildings.firstOrNull()?.getBounds() +
                     " view=" + viewport.width + "x" + viewport.height
@@ -436,6 +447,13 @@ fun OfflineMapView(
                     }
                     if (!geo.paths.isEmpty()) strokePath(geo.paths, Color(0xFFB07A4A), 2.2f)
                     if (!geo.tracks.isEmpty()) strokePath(geo.tracks, Color(0xFFC2A57A), 1.8f)
+
+                    if (com.pointtracker.egypt.BuildConfig.DEBUG) {
+                        // proof that a Path renders at all: the first road chunk in thick magenta
+                        geo.roads.firstOrNull()?.let {
+                            drawPath(it, Color(0xFFFF00FF), style = Stroke(width = 2f * px))
+                        }
+                    }
 
                 }
 
