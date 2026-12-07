@@ -55,20 +55,34 @@ class GeoTest {
         assertEquals(45.0, Geo.bearingDeg(30.0, 31.0, lat, lon), 0.01)
     }
 
+    /** Display strings carry bidi isolate marks so Arabic cannot reorder them; compare the text itself. */
+    private fun visible(text: String): String = text.replace("\u2066", "").replace("\u2069", "")
+
     @Test
     fun formatDistanceBands() {
-        assertEquals("5.2 m", Geo.formatDistance(5.234))
-        assertEquals("5 m", Geo.formatDistance(5.234, oneDecimalUnder10 = false))
-        assertEquals("999 m", Geo.formatDistance(999.4))
-        assertEquals("1.23 km", Geo.formatDistance(1234.5))
-        assertEquals("12.3 km", Geo.formatDistance(12345.0))
+        assertEquals("5.2 m", visible(Geo.formatDistance(5.234)))
+        assertEquals("5 m", visible(Geo.formatDistance(5.234, oneDecimalUnder10 = false)))
+        assertEquals("999 m", visible(Geo.formatDistance(999.4)))
+        assertEquals("1.23 km", visible(Geo.formatDistance(1234.5)))
+        assertEquals("12.3 km", visible(Geo.formatDistance(12345.0)))
         assertEquals("--", Geo.formatDistance(null))
+    }
+
+    @Test
+    fun displayValuesAreIsolatedFromArabicDirection() {
+        val text = Geo.formatLatLon(30.1234568, 31.2357000)
+        assertEquals("\u2066", text.substring(0, 1))
+        assertEquals("\u2069", text.substring(text.length - 1))
+        assertEquals("30.1234568, 31.2357000", visible(text))
+        assertEquals("±5.0 m", visible(Geo.formatAccuracy(5.0f)))
+        assertEquals("5 m", visible(Geo.formatKmAndMeters(5.0)))
+        assertEquals("2 min", visible(Geo.formatDuration(120)))
     }
 
     @Test
     fun coordinateFormatKeepsSevenDecimals() {
         assertEquals("30.1234568", Geo.formatCoord(30.123456789))
-        assertEquals("31.2357000", Geo.formatLatLon(31.2357, 31.2357).substring(12))
+        assertEquals("31.2357000", visible(Geo.formatLatLon(31.2357, 31.2357)).substring(12))
     }
 
     @Test
