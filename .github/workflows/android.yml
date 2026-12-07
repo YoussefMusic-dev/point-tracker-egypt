@@ -99,6 +99,42 @@ jobs:
           test -f "$APK"
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
           "$APKSIGNER" verify --print-certs "$APK" | head -5
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the signed APK on an emulator and launch it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -e
+            APK=app/build/outputs/apk/release/app-release.apk
+            adb install -r "$APK"
+            adb shell pm list packages | grep -q com.pointtracker.egypt
+            adb logcat -c
+            adb shell am start -W -n com.pointtracker.egypt/com.pointtracker.egypt.MainActivity
+            sleep 15
+            RESUMED="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -2)"
+            echo "RESUMED: $RESUMED"
+            echo "$RESUMED" | grep -q com.pointtracker.egypt
+            if adb logcat -d | grep -q 'FATAL EXCEPTION'; then
+              adb logcat -d | grep -A40 'FATAL EXCEPTION'
+              exit 1
+            fi
+            adb exec-out screencap -p > release-launch.png
+            ls -l release-launch.png
+      - name: Upload the launch screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-launch-screenshot
+          path: release-launch.png
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
