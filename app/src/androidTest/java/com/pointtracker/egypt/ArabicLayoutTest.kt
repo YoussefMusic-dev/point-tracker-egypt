@@ -64,39 +64,55 @@ class ArabicLayoutTest {
     private fun setLanguage(tag: String) = runBlocking {
         val dao = PointTrackerApp.get().database.userSettingsDao()
         val current = dao.get() ?: com.pointtracker.egypt.data.db.UserSettings()
-        dao.upsert(current.copy(language = tag))
+        dao.upsert(current.copy(language = tag, onboardingDone = true))
     }
 
-    /** The first-run map offer blocks the whole interface, so it has to go before anything is driven. */
-    private fun dismissFirstRunOffer() {
-        compose.waitUntil(25_000) {
-            compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodesWithText("ثبّت خريطة للبدء").fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodesWithContentDescription("Settings").fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodesWithContentDescription("الإعدادات").fetchSemanticsNodes().isNotEmpty()
-        }
-        for (label in listOf("Choose another area", "اختر منطقة أخرى")) {
+    private fun firstRunOfferVisible(): Boolean =
+        compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isNotEmpty() ||
+            compose.onAllNodesWithText("ثبّت خريطة للبدء").fetchSemanticsNodes().isNotEmpty()
+
+    private fun clickAnyOfText(labels: List<String>): Boolean {
+        for (label in labels) {
             if (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()) {
                 compose.onAllNodesWithText(label).onFirst().performClick()
                 compose.waitForIdle()
-                break
+                return true
             }
         }
-        for (label in listOf("Back", "رجوع")) {
+        return false
+    }
+
+    private fun clickAnyOfDescription(labels: List<String>): Boolean {
+        for (label in labels) {
             if (compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()) {
                 compose.onAllNodesWithContentDescription(label).onFirst().performClick()
                 compose.waitForIdle()
-                break
+                return true
             }
         }
-        compose.waitUntil(15_000) {
-            compose.onAllNodesWithText("ثبّت خريطة للبدء").fetchSemanticsNodes().isEmpty() &&
-                compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isEmpty()
+        return false
+    }
+
+    /**
+     * The first-run map offer blocks the whole interface. It can appear a moment after the activity
+     * starts, so it is looked for several times instead of once.
+     */
+    private fun dismissFirstRunOffer() {
+        repeat(12) {
+            if (!firstRunOfferVisible()) {
+                Thread.sleep(500)
+                return@repeat
+            }
+            clickAnyOfText(listOf("Choose another area", "اختر منطقة أخرى"))
+            clickAnyOfDescription(listOf("Back", "رجوع"))
+            Thread.sleep(400)
         }
+        check(!firstRunOfferVisible()) { "the first-run map offer is still covering the screen" }
     }
 
     @Test
     fun everyScreenRendersInArabicRightToLeft() {
+        setLanguage("en")
         dismissFirstRunOffer()
 
         waitForText("Map")
