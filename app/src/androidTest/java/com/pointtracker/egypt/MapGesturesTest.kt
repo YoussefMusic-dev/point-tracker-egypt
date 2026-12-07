@@ -107,25 +107,25 @@ class MapGesturesTest {
     }
 
     /**
-     * A drag that starts in the empty part of the map, above the information card.
+     * One horizontal drag across the map at a given fraction of its height.
      *
-     * The card grows and shrinks with the chips and the buttons, so a drag measured from the centre
-     * of the screen can land on the card and move nothing. These points are taken from the map's own
-     * bounds instead, high enough that no card can cover them.
+     * The chips card sits at the top and the action card at the bottom, and both grow with the text
+     * in them, so the only reliable place to drag is the strip of map between them. This drags at a
+     * stated fraction of the height and returns the camera afterwards.
      */
-    private fun dragInFreeMapArea() {
+    private fun dragAcrossMap(heightFraction: Float): Triple<Double, Double, Double> {
         val bounds = compose.onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
-        val startX = bounds.left + bounds.width * 0.35f
-        val endX = bounds.left + bounds.width * 0.65f
-        val startY = bounds.top + bounds.height * 0.28f
-        val endY = bounds.top + bounds.height * 0.12f
+        val y = bounds.top + bounds.height * heightFraction
         compose.onNodeWithTag("map").performTouchInput {
             swipe(
-                start = Offset(startX, startY),
-                end = Offset(endX, endY),
+                start = Offset(bounds.left + bounds.width * 0.75f, y),
+                end = Offset(bounds.left + bounds.width * 0.25f, y),
                 durationMillis = 500
             )
         }
+        compose.waitForIdle()
+        Thread.sleep(900)
+        return camera()
     }
 
     /**
@@ -144,7 +144,7 @@ class MapGesturesTest {
         compose.waitForIdle()
         Thread.sleep(2500)
         shot("arabic-01-map.png")
-        dragInFreeMapArea()
+        dragAcrossMap(0.45f)
         compose.waitForIdle()
         Thread.sleep(2000)
         shot("arabic-02-panned.png")
@@ -183,19 +183,32 @@ class MapGesturesTest {
         val zoomed = camera()
         shot("gesture-02-zoomed.png")
 
-        // measure only the drag from here: clear the renderer's counters first
+        // find the strip of map between the two cards that actually receives the drag
+        var band = -1f
+        var panned = zoomed
+        for (candidate in listOf(0.45f, 0.40f, 0.52f, 0.35f, 0.58f)) {
+            val after = dragAcrossMap(candidate)
+            val shifted = kotlin.math.abs(after.first - zoomed.first) + kotlin.math.abs(after.second - zoomed.second)
+            android.util.Log.i("GESTURE", "drag band $candidate shifted the camera by $shifted")
+            if (shifted > 0.00005) {
+                band = candidate
+                panned = after
+                break
+            }
+        }
+
+        // measure only the drag from here: clear the renderer's counters, then drag once more
         try {
             InstrumentationRegistry.getInstrumentation().uiAutomation
                 .executeShellCommand("dumpsys gfxinfo com.pointtracker.egypt reset").close()
         } catch (_: Throwable) {
         }
         Thread.sleep(400)
-
-        // drag the map: the centre has to move and stay moved
-        dragInFreeMapArea()
-        compose.waitForIdle()
-        Thread.sleep(1500)
-        val panned = camera()
+        if (band > 0f) {
+            panned = dragAcrossMap(band)
+            compose.waitForIdle()
+            Thread.sleep(1200)
+        }
         shot("gesture-03-panned.png")
 
         Thread.sleep(2000)
