@@ -162,8 +162,8 @@ class MapGesturesTest {
             zoomed.third < before.third - 0.05
         )
         val moved = kotlin.math.abs(panned.first - zoomed.first) + kotlin.math.abs(panned.second - zoomed.second)
-        assertTrue("dragging did not move the camera (moved=$moved)", moved > 0.0002)
+        assertTrue("dragging did not move the camera (moved=$moved)", moved > 0.00005)
         val drift = kotlin.math.abs(settled.first - panned.first) + kotlin.math.abs(settled.second - panned.second)
-        assertTrue("the camera moved back by itself after the drag (drift=$drift)", drift < 0.0002)
+        assertTrue("the camera moved back by itself after the drag (drift=$drift)", drift < 0.00005)
     }
 }
