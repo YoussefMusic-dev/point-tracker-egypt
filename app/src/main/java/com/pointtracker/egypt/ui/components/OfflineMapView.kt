@@ -68,16 +68,65 @@ private const val METERS_PER_DEG_LAT = 111132.0
 /** Cap on how much geometry one screenful is allowed to draw, so a dense city cannot stall a frame. */
 private const val MAX_SEGMENTS = 40_000
 
+/**
+ * A path cut into pieces small enough for the hardware canvas to rasterise. The renderer silently
+ * drops a single path holding more than about 65k points, which is how a street network with 52k
+ * segments drew as nothing at all; each piece here stays far below that limit.
+ */
+private class ChunkedPath(private val limit: Int = 4_000) {
+    private val chunks = ArrayList<Path>()
+    private var current = Path()
+    private var points = 0
+    private var lastX = 0f
+    private var lastY = 0f
+
+    private fun roll() {
+        chunks.add(current)
+        current = Path()
+        points = 0
+    }
+
+    fun moveTo(x: Float, y: Float) {
+        if (points >= limit) roll()
+        current.moveTo(x, y)
+        lastX = x
+        lastY = y
+        points++
+    }
+
+    fun lineTo(x: Float, y: Float) {
+        if (points >= limit) {
+            roll()
+            // keep the line continuous across the cut
+            current.moveTo(lastX, lastY)
+            points++
+        }
+        current.lineTo(x, y)
+        lastX = x
+        lastY = y
+        points++
+    }
+
+    fun close() {
+        current.close()
+    }
+
+    fun build(): List<Path> {
+        if (!current.isEmpty) chunks.add(current)
+        return chunks
+    }
+}
+
 /** The geometry of one tile set, in metres east and north of a fixed anchor. */
 private class MapGeometry(
-    val water: Path,
-    val green: Path,
-    val landuse: Path,
-    val parking: Path,
-    val buildings: Path,
-    val roads: Path,
-    val paths: Path,
-    val tracks: Path,
+    val water: List<Path>,
+    val green: List<Path>,
+    val landuse: List<Path>,
+    val parking: List<Path>,
+    val buildings: List<Path>,
+    val roads: List<Path>,
+    val paths: List<Path>,
+    val tracks: List<Path>,
     val pois: List<MapPoi>,
     val labels: List<MapLabel>,
     val segmentCount: Int,
@@ -115,14 +164,14 @@ private fun buildGeometry(
     fun east(lon: Double): Float = ((lon - anchorLon) * metersPerDegLon).toFloat()
     fun north(lat: Double): Float = ((lat - anchorLat) * METERS_PER_DEG_LAT).toFloat()
 
-    val water = Path()
-    val green = Path()
-    val landuse = Path()
-    val parking = Path()
-    val buildings = Path()
-    val roads = Path()
-    val paths = Path()
-    val tracks = Path()
+    val water = ChunkedPath()
+    val green = ChunkedPath()
+    val landuse = ChunkedPath()
+    val parking = ChunkedPath()
+    val buildings = ChunkedPath()
+    val roads = ChunkedPath()
+    val paths = ChunkedPath()
+    val tracks = ChunkedPath()
     val pois = ArrayList<MapPoi>()
     val labels = ArrayList<MapLabel>()
 
@@ -207,8 +256,9 @@ private fun buildGeometry(
     }
 
     return MapGeometry(
-        water = water, green = green, landuse = landuse, parking = parking, buildings = buildings,
-        roads = roads, paths = paths, tracks = tracks,
+        water = water.build(), green = green.build(), landuse = landuse.build(),
+        parking = parking.build(), buildings = buildings.build(), roads = roads.build(),
+        paths = paths.build(), tracks = tracks.build(),
         pois = pois, labels = labels,
         segmentCount = segments,
         anchorLat = anchorLat, anchorLon = anchorLon, cosLat = cosLat
@@ -302,7 +352,8 @@ fun OfflineMapView(
                 "MAP",
                 "camera=" + camera.lat + "," + camera.lon + "@" + camera.metersPerPixel +
                     " refs=" + refs.size + " tiles=" + tiles.size + " segments=" + built.segmentCount +
-                    " roadsEmpty=" + built.roads.isEmpty + " pois=" + built.pois.size
+                    " roadsEmpty=" + built.roads.isEmpty + " pois=" + built.pois.size +
+                    " roadChunks=" + built.roads.size + " buildingChunks=" + built.buildings.size
             )
         }
     }
@@ -369,14 +420,14 @@ fun OfflineMapView(
                     strokeJoin = android.graphics.Paint.Join.ROUND
                 }
                 val px = mPerPx.toFloat()
-                fun fillPath(path: Path, color: Color) {
+                fun fillPath(paths: List<Path>, color: Color) {
                     fillPaint.color = color.toArgb()
-                    native.drawPath(path.asAndroidPath(), fillPaint)
+                    for (path in paths) native.drawPath(path.asAndroidPath(), fillPaint)
                 }
-                fun strokePath(path: Path, color: Color, widthPx: Float) {
+                fun strokePath(paths: List<Path>, color: Color, widthPx: Float) {
                     strokePaint.color = color.toArgb()
                     strokePaint.strokeWidth = widthPx * px
-                    native.drawPath(path.asAndroidPath(), strokePaint)
+                    for (path in paths) native.drawPath(path.asAndroidPath(), strokePaint)
                 }
 
                 if (!geo.landuse.isEmpty) fillPath(geo.landuse, Color(0xFFE8E4D8))
