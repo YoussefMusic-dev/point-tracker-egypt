@@ -269,6 +269,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Debug probe used by the on-device checks: loads the walking network around a coordinate and
+     * reports what the router actually sees there, so "not near a walkable path" can be explained
+     * with numbers instead of a guess.
+     */
+    fun routeProbe(lat: Double, lon: Double): String {
+        val paths = kotlinx.coroutines.runBlocking { repo.pathList() }
+        val saved = kotlinx.coroutines.runBlocking { repo.locationMap() }
+        val prepared = router.prepare(lat, lon, lat + 0.0015, lon + 0.0015, paths, saved)
+        val result = router.route(lat, lon, lat + 0.0015, lon + 0.0015)
+        return "prepared=" + prepared +
+            " nodes=" + router.loadedNodeCount() + " edges=" + router.loadedEdgeCount() +
+            " error=" + result.error + " startSnapM=" + result.startSnapDistanceM +
+            " detail=" + result.errorDetail
+    }
+
     fun startNavigation() {
         val destination = _pointB.value ?: return
         val position = locationEngine.pointA() ?: return

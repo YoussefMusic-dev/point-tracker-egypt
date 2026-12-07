@@ -196,6 +196,23 @@ class MapOpenPerformanceTest {
             android.util.Log.i("PERF", text)
         }
 
+        // What the router sees where the map is drawing streets: run off the main thread so it
+        // cannot be confused with the main-thread measurements above.
+        val activity = compose.activity
+        var vm: com.pointtracker.egypt.ui.AppViewModel? = null
+        activity.runOnUiThread {
+            vm = androidx.lifecycle.ViewModelProvider(activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
+        }
+        val probe = Thread {
+            try {
+                android.util.Log.i("ROUTE", "tahrir " + vm?.routeProbe(30.0444, 31.2357))
+            } catch (t: Throwable) {
+                android.util.Log.i("ROUTE", "probe failed: " + t)
+            }
+        }
+        probe.start()
+        probe.join(120_000)
+
         assertTrue(
             "reloading the package list on the main thread blocked it for ${worstReloadMs}ms; " +
                 "the worst main thread delay was ${worstReloadDelayMs}ms",

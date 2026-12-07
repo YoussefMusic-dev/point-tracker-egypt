@@ -135,6 +135,11 @@ class PedestrianRouter(private val mapData: MapDataStore) {
         built = true
     }
 
+    /** How many walkable nodes and edges are currently loaded, for the on-device checks. */
+    fun loadedNodeCount(): Int = nodeLat.size
+
+    fun loadedEdgeCount(): Int = edgeA.size
+
     private fun ensureBuilt() {
         if (!built) rebuildAdjacency()
     }

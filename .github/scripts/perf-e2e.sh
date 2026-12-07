@@ -40,6 +40,6 @@ echo "=== performance report ==="
 cat perf-out/perf.txt 2>/dev/null || echo "no perf.txt was pulled off the device"
 
 echo "=== main thread trouble from logcat ==="
-grep -E "PERF|MAP |ANR in|not responding|Skipped [0-9]+ frames|Davey" perf-out/logcat.txt | tail -60 || true
+grep -E "PERF|MAP |ROUTE |ANR in|not responding|Skipped [0-9]+ frames|Davey" perf-out/logcat.txt | tail -60 || true
 
 exit "$status"
