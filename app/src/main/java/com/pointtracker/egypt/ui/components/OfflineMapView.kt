@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
@@ -353,7 +355,10 @@ fun OfflineMapView(
                 "camera=" + camera.lat + "," + camera.lon + "@" + camera.metersPerPixel +
                     " refs=" + refs.size + " tiles=" + tiles.size + " segments=" + built.segmentCount +
                     " roadsEmpty=" + built.roads.isEmpty() + " pois=" + built.pois.size +
-                    " roadChunks=" + built.roads.size + " buildingChunks=" + built.buildings.size
+                    " roadChunks=" + built.roads.size + " buildingChunks=" + built.buildings.size +
+                    " roadBounds=" + built.roads.firstOrNull()?.getBounds() +
+                    " buildingBounds=" + built.buildings.firstOrNull()?.getBounds() +
+                    " view=" + viewport.width + "x" + viewport.height
             )
         }
     }
@@ -400,52 +405,49 @@ fun OfflineMapView(
                 fun screenX(eastM: Double): Float = (center.x + (eastM - camEast) / mPerPx).toFloat()
                 fun screenY(northM: Double): Float = (center.y - (northM - camNorth) / mPerPx).toFloat()
 
-                // The street network is drawn through the native canvas so the transform order is
-                // unambiguous: translate to the centre, scale metres to pixels, then move the camera
-                // to the middle of the screen.
-                val native = drawContext.canvas.nativeCanvas
-                val checkpoint = native.save()
-                native.translate(center.x, center.y)
-                native.scale(1f / mPerPx.toFloat(), -1f / mPerPx.toFloat())
-                native.translate(-camEast.toFloat(), -camNorth.toFloat())
-
-                val fillPaint = android.graphics.Paint().apply {
-                    isAntiAlias = true
-                    style = android.graphics.Paint.Style.FILL
-                }
-                val strokePaint = android.graphics.Paint().apply {
-                    isAntiAlias = true
-                    style = android.graphics.Paint.Style.STROKE
-                    strokeCap = android.graphics.Paint.Cap.ROUND
-                    strokeJoin = android.graphics.Paint.Join.ROUND
-                }
+                // Streets are drawn in metres, transformed to pixels here: move to the centre of the
+                // view, scale metres to pixels, then move the camera point to the centre.
                 val px = mPerPx.toFloat()
+
                 fun fillPath(paths: List<Path>, color: Color) {
-                    fillPaint.color = color.toArgb()
-                    for (path in paths) native.drawPath(path.asAndroidPath(), fillPaint)
+                    for (path in paths) drawPath(path, color, style = Fill)
                 }
+
                 fun strokePath(paths: List<Path>, color: Color, widthPx: Float) {
-                    strokePaint.color = color.toArgb()
-                    strokePaint.strokeWidth = widthPx * px
-                    for (path in paths) native.drawPath(path.asAndroidPath(), strokePaint)
+                    for (path in paths) drawPath(path, color, style = Stroke(width = widthPx * px))
                 }
 
-                if (!geo.landuse.isEmpty()) fillPath(geo.landuse, Color(0xFFE8E4D8))
-                if (!geo.parking.isEmpty()) fillPath(geo.parking, Color(0xFFDCD6CB))
-                if (!geo.green.isEmpty()) fillPath(geo.green, Color(0xFFCFE3C2))
-                if (!geo.water.isEmpty()) fillPath(geo.water, Color(0xFFA8CBE8))
-                if (!geo.buildings.isEmpty()) {
-                    fillPath(geo.buildings, Color(0xFFD8CFC4))
-                    strokePath(geo.buildings, Color(0xFFB9AC9C), 0.8f)
-                }
-                if (!geo.roads.isEmpty()) {
-                    strokePath(geo.roads, Color(0xFFC9C4BA), 7f)
-                    strokePath(geo.roads, Color(0xFFFFFFFF), 4.5f)
-                }
-                if (!geo.paths.isEmpty()) strokePath(geo.paths, Color(0xFFB07A4A), 2.2f)
-                if (!geo.tracks.isEmpty()) strokePath(geo.tracks, Color(0xFFC2A57A), 1.8f)
+                withTransform({
+                    translate(center.x, center.y)
+                    scale(1f / px, -1f / px, pivot = Offset.Zero)
+                    translate(-camEast.toFloat(), -camNorth.toFloat())
+                }) {
+                    if (!geo.landuse.isEmpty()) fillPath(geo.landuse, Color(0xFFE8E4D8))
+                    if (!geo.parking.isEmpty()) fillPath(geo.parking, Color(0xFFDCD6CB))
+                    if (!geo.green.isEmpty()) fillPath(geo.green, Color(0xFFCFE3C2))
+                    if (!geo.water.isEmpty()) fillPath(geo.water, Color(0xFFA8CBE8))
+                    if (!geo.buildings.isEmpty()) {
+                        fillPath(geo.buildings, Color(0xFFD8CFC4))
+                        strokePath(geo.buildings, Color(0xFFB9AC9C), 0.8f)
+                    }
+                    if (!geo.roads.isEmpty()) {
+                        strokePath(geo.roads, Color(0xFFC9C4BA), 7f)
+                        strokePath(geo.roads, Color(0xFFFFFFFF), 4.5f)
+                    }
+                    if (!geo.paths.isEmpty()) strokePath(geo.paths, Color(0xFFB07A4A), 2.2f)
+                    if (!geo.tracks.isEmpty()) strokePath(geo.tracks, Color(0xFFC2A57A), 1.8f)
 
-                native.restoreToCount(checkpoint)
+                    if (com.pointtracker.egypt.BuildConfig.DEBUG) {
+                        // A 200 m square at the camera centre, drawn through exactly the same
+                        // transform as the geometry: if this is not on screen, the transform is
+                        // wrong; if it is, the geometry coordinates are.
+                        drawRect(
+                            color = Color(0xFFFF0000),
+                            topLeft = Offset(camEast.toFloat() - 200f, camNorth.toFloat() - 200f),
+                            size = Size(400f, 400f)
+                        )
+                    }
+                }
 
                 if (geo.pois.isNotEmpty() && mPerPx < 4.0) {
                     for (poi in geo.pois) {
