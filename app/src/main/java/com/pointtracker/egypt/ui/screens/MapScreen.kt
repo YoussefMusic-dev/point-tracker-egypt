@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.pointtracker.egypt.core.Geo
 import com.pointtracker.egypt.core.SeparationConfidence
@@ -117,7 +118,14 @@ fun MapScreen(
     } else null
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+        // The Point A / Point B panel is a fixed layer of its own above the map surface: the map
+        // underneath can pan and zoom and can never draw over it or move it.
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            shadowElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth().zIndex(2f)
+        ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
