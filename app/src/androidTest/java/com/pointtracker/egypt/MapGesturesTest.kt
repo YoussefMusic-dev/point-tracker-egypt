@@ -119,8 +119,8 @@ class MapGesturesTest {
         val before = camera()
         compose.onNodeWithTag("map").performTouchInput {
             swipe(
-                start = Offset(bounds.left + bounds.width * 0.75f, y),
-                end = Offset(bounds.left + bounds.width * 0.25f, y - bounds.height * 0.06f),
+                start = Offset(bounds.left + bounds.width * 0.60f, y),
+                end = Offset(bounds.left + bounds.width * 0.35f, y - bounds.height * 0.10f),
                 durationMillis = durationMillis
             )
         }
