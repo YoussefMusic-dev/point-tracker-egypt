@@ -80,6 +80,7 @@ private class MapGeometry(
     val tracks: Path,
     val pois: List<MapPoi>,
     val labels: List<MapLabel>,
+    val segmentCount: Int,
     val anchorLat: Double,
     val anchorLon: Double,
     val cosLat: Double
@@ -209,6 +210,7 @@ private fun buildGeometry(
         water = water, green = green, landuse = landuse, parking = parking, buildings = buildings,
         roads = roads, paths = paths, tracks = tracks,
         pois = pois, labels = labels,
+        segmentCount = segments,
         anchorLat = anchorLat, anchorLon = anchorLon, cosLat = cosLat
     )
 }
@@ -295,6 +297,14 @@ fun OfflineMapView(
         geometry = built
         loading = false
         mapData.noteRenderedTiles(tiles.size)
+        if (com.pointtracker.egypt.BuildConfig.DEBUG) {
+            android.util.Log.i(
+                "MAP",
+                "camera=" + camera.lat + "," + camera.lon + "@" + camera.metersPerPixel +
+                    " refs=" + refs.size + " tiles=" + tiles.size + " segments=" + built.segmentCount +
+                    " roadsEmpty=" + built.roads.isEmpty + " pois=" + built.pois.size
+            )
+        }
     }
 
     val colors = MaterialTheme.colorScheme
