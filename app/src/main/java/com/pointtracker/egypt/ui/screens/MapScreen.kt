@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.pointtracker.egypt.core.Geo
 import com.pointtracker.egypt.core.SeparationConfidence
 import com.pointtracker.egypt.data.db.SavedLocation
+import com.pointtracker.egypt.data.routing.RouteError
 import com.pointtracker.egypt.data.routing.RouteResult
 import com.pointtracker.egypt.location.LivePosition
 import com.pointtracker.egypt.nav.NavigationDestination
@@ -285,15 +286,13 @@ fun MapScreen(
             Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
                 Column(modifier = Modifier.padding(10.dp)) {
                     if (route != null && !route.ok) {
-                        InfoBanner(
-                            route.errorDetail ?: tr("No route available", "لا يوجد مسار"),
-                            color = PointRed
-                        )
+                        InfoBanner(routeProblem(route), color = PointRed)
                         Spacer(Modifier.height(6.dp))
                     }
                     // a route that had to start or end away from the chosen point says so
-                    route?.notice?.let { notice ->
-                        InfoBanner(notice, color = PointAmber)
+                    val snapText = route?.let { snapNotice(it) }
+                    if (snapText != null) {
+                        InfoBanner(snapText, color = PointAmber)
                         Spacer(Modifier.height(6.dp))
                     }
                     if (locationState.message != null) {
@@ -532,4 +531,64 @@ private fun PointBPickerDialog(
             }
         }
     )
+}
+
+
+/** How far a point had to move to reach a walkable path, said in the language on screen. */
+@Composable
+private fun snapNotice(route: RouteResult): String? {
+    val parts = buildList {
+        if (route.startSnapDistanceM > 20.0) {
+            val d = ltr("${route.startSnapDistanceM.toInt()}")
+            add(
+                tr(
+                    "Point A is ${route.startSnapDistanceM.toInt()} m from the nearest walkable path. The route starts there.",
+                    "النقطة أ على بُعد $d م من أقرب ممر للمشي، والمسار يبدأ من هناك."
+                )
+            )
+        }
+        if (route.endSnapDistanceM > 20.0) {
+            val d = ltr("${route.endSnapDistanceM.toInt()}")
+            add(
+                tr(
+                    "Point B is ${route.endSnapDistanceM.toInt()} m from the nearest walkable path. The route ends there.",
+                    "النقطة ب على بُعد $d م من أقرب ممر للمشي، والمسار ينتهي هناك."
+                )
+            )
+        }
+    }
+    return if (parts.isEmpty()) null else parts.joinToString(" ")
+}
+
+/** Why there is no route, in the language on screen. */
+@Composable
+private fun routeProblem(route: RouteResult): String {
+    val limit = ltr("${route.snapLimitM.toInt()}")
+    return when (route.error) {
+        RouteError.SAME_POINT -> tr(
+            "Point A and Point B are the same place",
+            "النقطة أ والنقطة ب في المكان نفسه"
+        )
+        RouteError.NO_MAP_DATA -> tr(
+            "No pedestrian network is loaded for this area",
+            "لا توجد شبكة مشي محمّلة لهذه المنطقة"
+        )
+        RouteError.START_NOT_ON_NETWORK -> tr(
+            "Point A is not within ${route.snapLimitM.toInt()} m of a walkable path in the installed map data",
+            "النقطة أ أبعد من $limit م عن أي ممر مشي في بيانات الخريطة المثبتة"
+        )
+        RouteError.END_NOT_ON_NETWORK -> tr(
+            "Point B is not within ${route.snapLimitM.toInt()} m of a walkable path in the installed map data",
+            "النقطة ب أبعد من $limit م عن أي ممر مشي في بيانات الخريطة المثبتة"
+        )
+        RouteError.COMPOUND_NETWORK_NOT_CONNECTED -> tr(
+            "No walking connection found between these points. Your compound network is not joined to the street network. Draw a connection path from your compound point to the street and try again.",
+            "لا يوجد اتصال مشي بين هاتين النقطتين. شبكة المجمع غير موصولة بشبكة الشوارع. ارسم مسار ربط من نقطة المجمع إلى الشارع ثم حاول مرة أخرى."
+        )
+        RouteError.DISCONNECTED -> tr(
+            "The walkable network has no continuous path between these points.",
+            "شبكة المشي ليس فيها مسار متصل بين هاتين النقطتين."
+        )
+        null -> tr("No route available", "لا يوجد مسار")
+    }
 }
