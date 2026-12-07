@@ -405,20 +405,7 @@ fun OfflineMapView(
                         onCameraChange(zoomed.withCenter(cam.lat + dLat, cam.lon - dLon))
                     }
                 }
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { offset ->
-                            val cam = liveCamera
-                            val geo = screenToGeo(offset.x, offset.y, cam, Size(size.width.toFloat(), size.height.toFloat()))
-                            onTap?.invoke(geo.first, geo.second)
-                        },
-                        onLongPress = { offset ->
-                            val cam = liveCamera
-                            val geo = screenToGeo(offset.x, offset.y, cam, Size(size.width.toFloat(), size.height.toFloat()))
-                            onLongPress?.invoke(geo.first, geo.second)
-                        }
-                    )
-                }
+                // EXPERIMENT: the tap handler is off to see whether it is what eats the drag.
         ) {
             viewport = Size(size.width, size.height)
             val center = Offset(size.width / 2f, size.height / 2f)
