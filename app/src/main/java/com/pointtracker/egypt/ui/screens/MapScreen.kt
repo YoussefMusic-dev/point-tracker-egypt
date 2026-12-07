@@ -5,6 +5,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,6 +67,7 @@ import com.pointtracker.egypt.ui.theme.PointRed
 import com.pointtracker.egypt.ui.ltr
 import com.pointtracker.egypt.ui.tr
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MapScreen(
     locationState: com.pointtracker.egypt.location.LocationState,
@@ -193,9 +196,10 @@ fun MapScreen(
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     DistancePill(
                         tr("Straight line", "خط مستقيم"),
@@ -296,9 +300,10 @@ fun MapScreen(
                         InfoBanner(locationState.message, color = PointAmber)
                         Spacer(Modifier.height(6.dp))
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Button(onClick = { showPointBPicker = true }) {
                             Icon(Icons.Filled.LocationOn, null, modifier = Modifier.size(18.dp))
