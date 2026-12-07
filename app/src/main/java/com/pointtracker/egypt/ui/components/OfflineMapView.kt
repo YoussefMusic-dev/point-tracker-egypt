@@ -152,8 +152,8 @@ private fun buildGeometry(
     for (tile in tiles) {
         for (line in tile.lines) {
             if (line.points.size < 4) continue
-            latSum += line.points[1]
-            lonSum += line.points[0]
+            latSum += line.points[0]
+            lonSum += line.points[1]
             counted++
             break
         }
@@ -178,15 +178,6 @@ private fun buildGeometry(
     val labels = ArrayList<MapLabel>()
 
     // detail that is invisible at country or city scale is skipped instead of drawn
-    if (com.pointtracker.egypt.BuildConfig.DEBUG) {
-        val firstLine = tiles.firstOrNull()?.lines?.firstOrNull()
-        android.util.Log.i(
-            "MAP",
-            "build tiles=" + tiles.size + " anchor=" + anchorLat + "," + anchorLon +
-                " firstLinePoints=" + (firstLine?.points?.take(6)?.joinToString(",") ?: "none")
-        )
-    }
-
     val drawBuildings = mPerPx < 2.5
     val drawMinorPaths = mPerPx < 4.0
     val drawResidential = mPerPx < 8.0
@@ -209,8 +200,8 @@ private fun buildGeometry(
             var i = 0
             var first = true
             while (i + 1 < poly.points.size) {
-                val x = east(poly.points[i])
-                val y = north(poly.points[i + 1])
+                val x = east(poly.points[i + 1])
+                val y = north(poly.points[i])
                 if (first) {
                     target.moveTo(x, y)
                     first = false
@@ -239,8 +230,8 @@ private fun buildGeometry(
             var i = 0
             var first = true
             while (i + 1 < line.points.size) {
-                val x = east(line.points[i])
-                val y = north(line.points[i + 1])
+                val x = east(line.points[i + 1])
+                val y = north(line.points[i])
                 if (first) {
                     target.moveTo(x, y)
                     first = false
@@ -254,7 +245,7 @@ private fun buildGeometry(
                 val name = tile.name(line.nameIndex)
                 if (name != null && line.points.size >= 8) {
                     val mid = line.points.size / 4 * 2
-                    labels.add(MapLabel(east(line.points[mid]), north(line.points[mid + 1]), name))
+                    labels.add(MapLabel(east(line.points[mid + 1]), north(line.points[mid]), name))
                 }
             }
         }
@@ -447,38 +438,7 @@ fun OfflineMapView(
                     if (!geo.paths.isEmpty()) strokePath(geo.paths, Color(0xFFB07A4A), 2.2f)
                     if (!geo.tracks.isEmpty()) strokePath(geo.tracks, Color(0xFFC2A57A), 1.8f)
 
-                    if (com.pointtracker.egypt.BuildConfig.DEBUG) {
-                        // proof that a Path renders at all: the first road chunk in thick magenta
-                        geo.roads.firstOrNull()?.let {
-                            drawPath(it, Color(0xFFFF00FF), style = Stroke(width = 2f * px))
-                        }
-                        // two squares 240 m apart: if the transform applies, they are 200 px apart
-                        // on screen; if it does not, they overlap near the top-left corner
-                        drawRect(
-                            color = Color(0xFFFF0000),
-                            topLeft = Offset(camEast.toFloat() - 80f, camNorth.toFloat() - 80f),
-                            size = Size(160f, 160f)
-                        )
-                        drawRect(
-                            color = Color(0xFF0000FF),
-                            topLeft = Offset(camEast.toFloat() + 160f, camNorth.toFloat() - 80f),
-                            size = Size(160f, 160f)
-                        )
-                    }
 
-                }
-
-                if (com.pointtracker.egypt.BuildConfig.DEBUG) {
-                    val b = geo.roads.firstOrNull()?.getBounds()
-                    if (b != null) {
-                        android.util.Log.i(
-                            "MAP",
-                            "draw camEast=" + camEast + " camNorth=" + camNorth + " px=" + px +
-                                " center=" + center + " chunks=" + geo.roads.size +
-                                " roadScreen=" + screenX(b.left.toDouble()) + "," + screenY(b.top.toDouble()) +
-                                ".." + screenX(b.right.toDouble()) + "," + screenY(b.bottom.toDouble())
-                        )
-                    }
                 }
 
                 if (geo.pois.isNotEmpty() && mPerPx < 4.0) {
