@@ -165,3 +165,6 @@ Next: confirm the newest CI run (commit 4373508) passes both jobs, then push tag
 - Asset now sha256 3301809cb578b45834072e2c4c3dd52e011335c78398a75b8364e7f97fa33ecd, 7,235,071 bytes,
   cert 043c9dd5..., versionCode 3 / versionName 1.0.2, bundled catalogue 498cd4e1... unchanged.
 - Still open with the user: whether English stays the default language (his spec) or Arabic/follow-phone.
+- 20:52 parent follow-up (staged for next build, NOT pushed): compounds are مجموعات everywhere - مجموعاتي, المجموعات tab,
+  لا توجد مجموعات بعد, مجموعة جديدة, اسم المجموعة, حذف هذه المجموعة؟, ستُحذف المجموعة ومساراتها, snackbars, and the empty-state
+  instruction "أنشئ مجموعة لمكان تتجول فيه، ثم أضف نقاطها والمسارات بينها." No مجمع left in the Arabic copy.
