@@ -86,11 +86,27 @@ class MapDataStore(private val mapsDir: File) {
     fun packagesCovering(lat: Double, lon: Double): List<RegionPackage> =
         packages.filter { it.contains(lat, lon) }
 
+    /**
+     * Which package owns the ground when more than one covers it. The finer detail wins, and
+     * between two packages of the same detail the smaller, more specific region wins over the
+     * larger one, so a city is never covered by the country package that also contains it.
+     * A package that does not cover the area is not drawn at all.
+     */
+    private fun rankedPackages(): List<RegionPackage> = packages.sortedWith(
+        compareBy<RegionPackage> { it.manifest.tileDeg }
+            .thenBy { (it.manifest.maxLat - it.manifest.minLat) * (it.manifest.maxLon - it.manifest.minLon) }
+            .thenBy { it.manifest.id }
+    )
+
+    private fun tileKey(x: Int, y: Int): Long = (x.toLong() shl 32) xor (y.toLong() and 0xFFFFFFFFL)
+
     /** Tile references for the visible area, without reading any tile yet. */
     fun refsIn(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double, limit: Int = 160): List<PackageTileRef> {
         val out = ArrayList<PackageTileRef>()
-        for (pkg in packages) {
+        val seen = HashSet<Long>()
+        for (pkg in rankedPackages()) {
             for (ref in pkg.tileRefsIn(minLat, minLon, maxLat, maxLon)) {
+                if (!seen.add(tileKey(ref.x, ref.y))) continue
                 if (out.size >= limit) return out
                 out.add(PackageTileRef(pkg.manifest.id, ref))
             }
@@ -114,8 +130,10 @@ class MapDataStore(private val mapsDir: File) {
 
     fun tilesIn(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double, limit: Int = 400): List<MapTile> {
         val out = ArrayList<MapTile>()
-        for (pkg in packages) {
+        val seen = HashSet<Long>()
+        for (pkg in rankedPackages()) {
             for (ref in pkg.tileRefsIn(minLat, minLon, maxLat, maxLon)) {
+                if (!seen.add(tileKey(ref.x, ref.y))) continue
                 if (out.size >= limit) break
                 val cached = cache.get(pkg.manifest.id, ref.x, ref.y)
                 if (cached != null) {
@@ -140,7 +158,7 @@ class MapDataStore(private val mapsDir: File) {
     fun tileAt(lat: Double, lon: Double): MapTile? {
         val x = TileFormat.tileX(lon)
         val y = TileFormat.tileY(lat)
-        for (pkg in packages) {
+        for (pkg in rankedPackages()) {
             if (!pkg.contains(lat, lon)) continue
             val cached = cache.get(pkg.manifest.id, x, y)
             if (cached != null) return cached
