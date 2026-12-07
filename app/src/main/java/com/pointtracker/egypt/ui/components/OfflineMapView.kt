@@ -397,6 +397,7 @@ fun OfflineMapView(
                 .background(if (colors.background.luminance() > 0.5f) Color(0xFFF3F1EC) else Color(0xFF14181C))
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
+                        android.util.Log.i("MAPGESTURE", "pan=" + pan + " zoom=" + zoom)
                         val cam = liveCamera
                         val cosLat = cos(Math.toRadians(cam.lat)).coerceAtLeast(0.15)
                         val dLat = (pan.y * cam.metersPerPixel) / METERS_PER_DEG_LAT
@@ -405,7 +406,20 @@ fun OfflineMapView(
                         onCameraChange(zoomed.withCenter(cam.lat + dLat, cam.lon - dLon))
                     }
                 }
-                // EXPERIMENT: the tap handler is off to see whether it is what eats the drag.
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { offset ->
+                            val cam = liveCamera
+                            val geo = screenToGeo(offset.x, offset.y, cam, Size(size.width.toFloat(), size.height.toFloat()))
+                            onTap?.invoke(geo.first, geo.second)
+                        },
+                        onLongPress = { offset ->
+                            val cam = liveCamera
+                            val geo = screenToGeo(offset.x, offset.y, cam, Size(size.width.toFloat(), size.height.toFloat()))
+                            onLongPress?.invoke(geo.first, geo.second)
+                        }
+                    )
+                }
         ) {
             viewport = Size(size.width, size.height)
             val center = Offset(size.width / 2f, size.height / 2f)
