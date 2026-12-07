@@ -133,7 +133,7 @@ fun SettingsScreen(
                     steps = 8
                 )
                 Text(
-                    tr("Faster updates give a smoother track and cost battery. One second is the fastest a phone normally provides.", "التحديث الأسرع يعطي مساراً أنعم لكنه يستهلك البطارية. ثانية واحدة هي المعدل المعتاد."),
+                    tr("Faster updates give a smoother track and cost battery. One second is the fastest a phone normally provides.", "التحديث الأسرع يعطي مساراً أنعم لكنه يستهلك البطارية. ثانية واحدة هي أسرع ما يقدمه الهاتف عادة."),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

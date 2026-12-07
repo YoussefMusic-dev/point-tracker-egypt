@@ -216,7 +216,7 @@ fun CompoundsScreen(
                                 val flags = buildList {
                                     if (path.bidirectional) add(tr("two-way", "اتجاهين")) else add(tr("one-way", "اتجاه واحد"))
                                     if (path.stairs) add(tr("stairs", "سلالم"))
-                                    if (path.accessible) add(tr("accessible", "مناسب للجميع"))
+                                    if (path.accessible) add(tr("accessible", "مناسب للكراسي"))
                                     if (path.restricted) add(tr("restricted", "مقيّد"))
                                     if (path.isStreetConnector) add(tr("street connection", "وصلة بالشارع"))
                                 }.joinToString(" · ")

@@ -415,7 +415,7 @@ private fun NavigationPanel(
                 Spacer(Modifier.height(6.dp))
             }
             KeyValueRow(tr("Remaining", "المتبقي"), Geo.formatDistance(navState.remainingM))
-            KeyValueRow(tr("Walked", "المشى"), Geo.formatDistance(navState.walkedM))
+            KeyValueRow(tr("Walked", "المشي"), Geo.formatDistance(navState.walkedM))
             KeyValueRow(
                 tr("Arrival in", "الوصول بعد"),
                 if (navState.etaSeconds > 0) Geo.formatDuration(navState.etaSeconds) else "--"
