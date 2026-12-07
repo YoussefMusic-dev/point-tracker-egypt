@@ -1,18 +1,34 @@
 #!/usr/bin/env bash
 # Downloads two real regions through the app's own code, then opens the map and pans, while the
 # device performance test watches the main thread for the stalls that turn into an ANR.
+#
+# The instrumentation is run with am instrument rather than through gradle, because gradle
+# uninstalls the app when it finishes and takes the report and the screenshots with it.
 set -uo pipefail
 
 PKG=com.pointtracker.egypt
 mkdir -p perf-out
 adb logcat -c || true
 
-./gradlew :app:connectedDebugAndroidTest \
-  --no-configuration-cache \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.pointtracker.egypt.MapOpenPerformanceTest \
-  -Pandroid.testInstrumentationRunnerArguments.perfE2e=true \
-  --console=plain
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
 status=$?
+if [ "$status" -ne 0 ]; then
+  echo "The test build failed."
+  exit "$status"
+fi
+
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+adb shell am instrument -w -e class "$PKG".MapOpenPerformanceTest -e perfE2e true \
+  "$PKG".test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+if grep -q 'FAILURES' instrument.log; then
+  status=1
+fi
+if ! grep -q '^OK (' instrument.log; then
+  echo "The performance run did not finish cleanly."
+  status=1
+fi
 
 adb logcat -d -v threadtime > perf-out/logcat.txt || true
 for name in $(adb shell run-as "$PKG" ls files/shots 2>/dev/null | tr -d '\r'); do
@@ -26,15 +42,4 @@ cat perf-out/perf.txt 2>/dev/null || echo "no perf.txt was pulled off the device
 echo "=== main thread trouble from logcat ==="
 grep -E "PERF|ANR in|not responding|Skipped [0-9]+ frames|Davey" perf-out/logcat.txt | tail -60 || true
 
-xml=$(ls app/build/outputs/androidTest-results/connected/debug/*.xml 2>/dev/null | head -1)
-if [ -z "$xml" ]; then
-  echo "No test result file was produced."
-  exit 1
-fi
-echo "Result file: $xml"
-grep -o 'tests="[0-9]*" failures="[0-9]*" errors="[0-9]*" skipped="[0-9]*"' "$xml" | head -3
-if ! grep -q 'skipped="0"' "$xml"; then
-  echo "The performance test was skipped instead of run; the instrumentation argument did not reach it."
-  exit 1
-fi
-exit $status
+exit "$status"
