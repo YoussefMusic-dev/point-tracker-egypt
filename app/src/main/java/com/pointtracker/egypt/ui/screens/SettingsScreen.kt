@@ -163,7 +163,7 @@ fun SettingsScreen(
                     update { s -> s.copy(keepScreenOn = it) }
                 }
                 Text(
-                    tr("Jump filter speed", "حد سرعة القفز") + ": " + String.format(java.util.Locale.US, "%.1f m/s", current.maxSpeedFilterMps),
+                    tr("Jump filter speed", "تصفية قفزات GPS") + ": " + String.format(java.util.Locale.US, "%.1f m/s", current.maxSpeedFilterMps),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Slider(

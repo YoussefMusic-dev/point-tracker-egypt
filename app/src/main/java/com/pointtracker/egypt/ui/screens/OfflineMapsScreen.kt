@@ -72,7 +72,7 @@ fun OfflineMapsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(tr("Offline maps", "الخرائط المحفوظة")) },
+                title = { Text(tr("Offline maps", "الخرائط دون اتصال")) },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
@@ -95,19 +95,19 @@ fun OfflineMapsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    Text(tr("Installed offline data", "البيانات المحفوظة"), style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Installed offline data", "البيانات الجاهزة على الهاتف"), style = MaterialTheme.typography.titleMedium)
                     KeyValueRow(
                         tr("Total on this phone", "الإجمالي على الهاتف"),
                         ltr(String.format(Locale.US, "%.1f MB", totalBytes / 1_000_000.0))
                     )
-                    KeyValueRow(tr("Packages installed", "الحزم المثبتة"), installedIds.size.toString())
+                    KeyValueRow(tr("Packages installed", "الحزم الجاهزة"), installedIds.size.toString())
                     Spacer(Modifier.height(6.dp))
                     CoverageBox(installed.filter { it.state == "installed" })
                     Spacer(Modifier.height(6.dp))
                     Text(
                         tr(
                             "Map data © OpenStreetMap contributors, ODbL 1.0. Each package contains the street geometry and the pedestrian routing network for its area. A package only counts as installed when its file is on the phone and passes its checksum.",
-                            "بيانات الخريطة © مساهمو OpenStreetMap، رخصة " + ltr("ODbL 1.0.") + " كل حزمة تحتوي شكل الشوارع وشبكة مسارات المشي لمنطقتها. لا تُحتسب الحزمة مثبتة إلا إذا كان ملفها على الهاتف ومطابقاً لبصمتها."
+                            "بيانات الخريطة © مساهمو OpenStreetMap، رخصة " + ltr("ODbL 1.0.") + " كل حزمة تحتوي شكل الشوارع وشبكة مسارات المشي لمنطقتها. لا تُحتسب الحزمة جاهزة إلا إذا كان ملفها على الهاتف ومطابقاً لبصمتها."
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -119,7 +119,7 @@ fun OfflineMapsScreen(
                 InfoBanner(
                     tr(
                         "Nothing is installed yet, so the map is empty and routing cannot run. Install Egypt for the whole country, or your city for a much smaller download.",
-                        "لا توجد بيانات محفوظة بعد، لذلك الخريطة فارغة والتوجيه لا يعمل. حمّل مصر كلها، أو مدينتك وحدها، لتحميل حجم أصغر بكثير."
+                        "لا توجد بيانات جاهزة بعد، لذلك الخريطة فارغة والتوجيه لا يعمل. حمّل مصر كلها، أو مدينتك وحدها لحجم أصغر بكثير."
                     ),
                     color = PointRed
                 )
@@ -150,12 +150,12 @@ fun OfflineMapsScreen(
                                     )
                                     Text(
                                         when (state) {
-                                            "installed" -> tr("Installed and verified", "مثبتة ومُتحقق منها")
+                                            "installed" -> tr("Installed and verified", "جاهزة ومُتحقق منها")
                                             "downloading" -> tr("Downloading", "جاري التحميل")
                                             "paused" -> tr("Paused", "متوقف مؤقتاً")
                                             "error" -> tr("Download failed", "فشل التحميل")
                                             "corrupt" -> tr("File present but incomplete", "الملف موجود لكنه غير مكتمل")
-                                            else -> tr("Not installed", "غير مثبتة")
+                                            else -> tr("Not installed", "غير جاهزة")
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = when (state) {

@@ -299,7 +299,7 @@ fun HistoryScreen(
             }
         }
     } else {
-        Scaffold(topBar = { TopAppBar(title = { Text(tr("Walking history", "سجل المشي")) }) }) { padding ->
+        Scaffold(topBar = { TopAppBar(title = { Text(tr("Walking history", "سجل المشاوير")) }) }) { padding ->
             Column(modifier = Modifier.fillMaxSize().padding(padding).padding(12.dp)) {
                 if (history.isEmpty()) {
                     EmptyState(

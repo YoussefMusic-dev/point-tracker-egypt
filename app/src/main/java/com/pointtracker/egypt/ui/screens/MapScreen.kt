@@ -234,7 +234,7 @@ fun MapScreen(
                 } else null,
                 emptyMessage = tr(
                     "No offline map installed for this area. Open Offline Maps and install Egypt or your city.",
-                    "لا توجد خريطة محفوظة لهذه المنطقة. افتح الخرائط وحمّل مصر أو مدينتك."
+                    "لا توجد خريطة جاهزة لهذه المنطقة. افتح الخرائط وحمّل مصر أو مدينتك."
                 ),
                 modifier = Modifier.fillMaxSize()
             )

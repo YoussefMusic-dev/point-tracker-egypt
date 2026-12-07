@@ -216,7 +216,7 @@ fun CompoundsScreen(
                                 val flags = buildList {
                                     if (path.bidirectional) add(tr("two-way", "اتجاهين")) else add(tr("one-way", "اتجاه واحد"))
                                     if (path.stairs) add(tr("stairs", "سلالم"))
-                                    if (path.accessible) add(tr("accessible", "مناسب للكراسي"))
+                                    if (path.accessible) add(tr("accessible", "مناسب للكراسي المتحركة"))
                                     if (path.restricted) add(tr("restricted", "مقيّد"))
                                     if (path.isStreetConnector) add(tr("street connection", "وصلة بالشارع"))
                                 }.joinToString(" · ")
@@ -334,7 +334,7 @@ private fun AddPathDialog(
                     stairs = it
                     if (it) accessible = false
                 }
-                SwitchRow(tr("Accessible (ramp or level)", "مناسب للكراسي (منحدر)"), accessible) { accessible = it }
+                SwitchRow(tr("Accessible (ramp or level)", "مناسب للكراسي المتحركة (منحدر)"), accessible) { accessible = it }
                 SwitchRow(tr("Restricted access", "دخول مقيّد"), restricted) { restricted = it }
                 SwitchRow(tr("Connection to the street network", "وصلة بشبكة الشوارع"), connector) { connector = it }
                 OutlinedTextField(

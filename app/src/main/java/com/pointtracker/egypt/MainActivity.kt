@@ -291,13 +291,13 @@ private fun AppRoot(vm: AppViewModel) {
                 firstRunPrompt = false
                 vm.saveSettings(settings.copy(onboardingDone = true))
             },
-            title = { Text(tr("Install a map to start", "ثبّت خريطة للبدء")) },
+            title = { Text(tr("Install a map to start", "حمّل خريطة للبدء")) },
             text = {
                 Column {
                     Text(
                         tr(
                             "Point Tracker works with no internet, but the map data has to be on the phone first. Nothing is installed yet.",
-                            "التطبيق يعمل بدون إنترنت، لكن بيانات الخريطة يجب أن تكون على الهاتف أولاً. لا توجد بيانات مثبتة بعد."
+                            "التطبيق يعمل بدون إنترنت، لكن بيانات الخريطة يجب أن تكون على الهاتف أولاً. لا توجد بيانات جاهزة بعد."
                         )
                     )
                     Spacer(Modifier.height(10.dp))
