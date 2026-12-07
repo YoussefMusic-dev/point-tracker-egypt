@@ -20,7 +20,11 @@ fi
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
-adb shell am instrument -w -e class "$PKG".MapOpenPerformanceTest -e perfE2e true \
+# put the emulator's GPS in Cairo, so the camera is over the data that was just downloaded
+adb emu geo fix 31.2357 30.0444 || true
+sleep 2
+
+adb shell am instrument -w -e class "$PKG".MapOpenPerformanceTest,"$PKG".MapGesturesTest -e perfE2e true \
   "$PKG".test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
 if grep -q 'FAILURES' instrument.log; then
   status=1
@@ -40,6 +44,6 @@ echo "=== performance report ==="
 cat perf-out/perf.txt 2>/dev/null || echo "no perf.txt was pulled off the device"
 
 echo "=== main thread trouble from logcat ==="
-grep -E "PERF|MAP |ROUTE |ANR in|not responding|Skipped [0-9]+ frames|Davey" perf-out/logcat.txt | tail -60 || true
+grep -E "PERF|MAP |ROUTE |GESTURE |ANR in|not responding|Skipped [0-9]+ frames|Davey" perf-out/logcat.txt | tail -60 || true
 
 exit "$status"

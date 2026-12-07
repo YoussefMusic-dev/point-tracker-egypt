@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pointtracker.egypt.data.db.SavedLocation
@@ -374,6 +377,13 @@ fun OfflineMapView(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("map")
+                .semantics {
+                    // the on-device checks read the camera from here, so a gesture can be proven
+                    // to have moved it instead of being judged by eye
+                    stateDescription = camera.lat.toString() + "," + camera.lon.toString() + "," +
+                        camera.metersPerPixel.toString()
+                }
                 .background(if (colors.background.luminance() > 0.5f) Color(0xFFF3F1EC) else Color(0xFF14181C))
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->

@@ -1,0 +1,147 @@
+package com.pointtracker.egypt
+
+import android.Manifest
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipe
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Proves the two gestures the user said did not work: a pinch has to change the zoom, and a drag
+ * has to move the camera and leave it where he put it. The camera is read from the map's own
+ * semantics, so this is a number changing, not an impression of a screenshot.
+ */
+@RunWith(AndroidJUnit4::class)
+class MapGesturesTest {
+
+    @get:Rule(order = 0)
+    val permissions: GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+        Manifest.permission.POST_NOTIFICATIONS
+    )
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val outDir: File by lazy {
+        File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "shots").apply { mkdirs() }
+    }
+
+    private fun shot(name: String) {
+        try {
+            val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            FileOutputStream(File(outDir, name)).use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun camera(): Triple<Double, Double, Double> {
+        compose.waitForIdle()
+        val node = compose.onNodeWithTag("map").fetchSemanticsNode()
+        val text = node.config.getOrNull(SemanticsProperties.StateDescription) ?: "0,0,0"
+        val parts = text.split(",")
+        return Triple(parts[0].toDouble(), parts[1].toDouble(), parts[2].toDouble())
+    }
+
+    private fun dismissFirstRunOffer() {
+        repeat(10) {
+            val visible = compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isNotEmpty()
+            if (!visible) {
+                Thread.sleep(400)
+                return@repeat
+            }
+            compose.onAllNodesWithText("Choose another area").onFirst().performClick()
+            compose.waitForIdle()
+            Thread.sleep(300)
+        }
+    }
+
+    private fun setOnboardingDone() = runBlocking {
+        val dao = PointTrackerApp.get().database.userSettingsDao()
+        val current = dao.get() ?: com.pointtracker.egypt.data.db.UserSettings()
+        dao.upsert(current.copy(language = "en", onboardingDone = true))
+    }
+
+    @Test
+    fun pinchZoomsAndDraggingMovesTheCamera() {
+        setOnboardingDone()
+        dismissFirstRunOffer()
+        Thread.sleep(1500)
+
+        // a destination, so the line between A and B is on screen for the screenshot
+        compose.activity.runOnUiThread {
+            val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
+            vm.setPointBFromTap(30.0505, 31.2405)
+        }
+        compose.waitForIdle()
+        Thread.sleep(1200)
+
+        val before = camera()
+        shot("gesture-01-before.png")
+
+        // spread two fingers apart: this has to zoom in, which lowers metres per pixel
+        compose.onNodeWithTag("map").performTouchInput {
+            pinch(
+                start0 = center + Offset(-40f, 0f),
+                end0 = center + Offset(-140f, 0f),
+                start1 = center + Offset(40f, 0f),
+                end1 = center + Offset(140f, 0f),
+                durationMillis = 400
+            )
+        }
+        compose.waitForIdle()
+        Thread.sleep(800)
+        val zoomed = camera()
+        shot("gesture-02-zoomed.png")
+
+        // drag the map: the centre has to move and stay moved
+        compose.onNodeWithTag("map").performTouchInput {
+            swipe(start = center + Offset(60f, 60f), end = center + Offset(-60f, -40f), durationMillis = 400)
+        }
+        compose.waitForIdle()
+        Thread.sleep(1500)
+        val panned = camera()
+        shot("gesture-03-panned.png")
+
+        Thread.sleep(2000)
+        val settled = camera()
+
+        val report = StringBuilder()
+        report.appendLine("GESTURE start=${before.first},${before.second}@${before.third}")
+        report.appendLine("GESTURE zoomed=${zoomed.first},${zoomed.second}@${zoomed.third}")
+        report.appendLine("GESTURE panned=${panned.first},${panned.second}@${panned.third}")
+        report.appendLine("GESTURE settled=${settled.first},${settled.second}@${settled.third}")
+        val text = report.toString()
+        FileOutputStream(File(outDir, "gestures.txt")).use { it.write(text.toByteArray()) }
+        android.util.Log.i("GESTURE", text)
+
+        assertTrue(
+            "pinching did not change the zoom (${before.third} then ${zoomed.third})",
+            zoomed.third < before.third - 0.05
+        )
+        val moved = kotlin.math.abs(panned.first - zoomed.first) + kotlin.math.abs(panned.second - zoomed.second)
+        assertTrue("dragging did not move the camera (moved=$moved)", moved > 0.0002)
+        val drift = kotlin.math.abs(settled.first - panned.first) + kotlin.math.abs(settled.second - panned.second)
+        assertTrue("the camera moved back by itself after the drag (drift=$drift)", drift < 0.0002)
+    }
+}
