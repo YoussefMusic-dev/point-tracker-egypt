@@ -46,6 +46,8 @@ import com.pointtracker.egypt.ui.components.KeyValueRow
 import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointGreen
 import com.pointtracker.egypt.ui.theme.PointRed
+import com.pointtracker.egypt.ui.kindLabel
+import com.pointtracker.egypt.ui.packageLabel
 import com.pointtracker.egypt.ui.tr
 import java.util.Locale
 
@@ -138,10 +140,10 @@ fun OfflineMapsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(packageLabel(entry.id, entry.name), style = MaterialTheme.typography.titleMedium)
                                     Text(
                                         String.format(Locale.US, "%.1f MB", entry.sizeBytes / 1_000_000.0) +
-                                            " · " + entry.kind,
+                                            " · " + kindLabel(entry.kind),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

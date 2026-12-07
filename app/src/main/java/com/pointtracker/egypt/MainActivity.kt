@@ -73,6 +73,7 @@ import com.pointtracker.egypt.ui.screens.RoutesScreen
 import com.pointtracker.egypt.ui.screens.SavedPlacesScreen
 import com.pointtracker.egypt.ui.screens.SettingsScreen
 import com.pointtracker.egypt.ui.theme.PointTrackerTheme
+import com.pointtracker.egypt.ui.packageLabel
 import com.pointtracker.egypt.ui.tr
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -279,6 +280,8 @@ private fun AppRoot(vm: AppViewModel) {
         val position = locationState.displayed
         val suggestion = vm.recommendPackage(position?.lat, position?.lon)
         val egypt = vm.egyptPackage()
+        val suggestionName = suggestion?.let { packageLabel(it.id, it.name) } ?: ""
+        val egyptName = egypt?.let { packageLabel(it.id, it.name) } ?: ""
         AlertDialog(
             onDismissRequest = {
                 firstRunPrompt = false
@@ -297,8 +300,8 @@ private fun AppRoot(vm: AppViewModel) {
                     if (suggestion != null) {
                         Text(
                             tr(
-                                "Closest to you: ${suggestion.name}, ${sizeText(suggestion.sizeBytes)}",
-                                "الأقرب لك: ${suggestion.name}، ${sizeText(suggestion.sizeBytes)}"
+                                "Closest to you: $suggestionName, ${sizeText(suggestion.sizeBytes)}",
+                                "الأقرب لك: $suggestionName، ${sizeText(suggestion.sizeBytes)}"
                             )
                         )
                     }
@@ -306,8 +309,8 @@ private fun AppRoot(vm: AppViewModel) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             tr(
-                                "Or the whole country: ${egypt.name}, ${sizeText(egypt.sizeBytes)}",
-                                "أو البلد كله: ${egypt.name}، ${sizeText(egypt.sizeBytes)}"
+                                "Or the whole country: $egyptName, ${sizeText(egypt.sizeBytes)}",
+                                "أو البلد كله: $egyptName، ${sizeText(egypt.sizeBytes)}"
                             )
                         )
                     }
@@ -319,7 +322,7 @@ private fun AppRoot(vm: AppViewModel) {
                     firstRunPrompt = false
                     vm.saveSettings(settings.copy(onboardingDone = true))
                 }) {
-                    Text(if (suggestion != null) tr("Download ${suggestion.name}", "تحميل ${suggestion.name}") else tr("Open offline maps", "الخرائط"))
+                    Text(if (suggestion != null) tr("Download $suggestionName", "تحميل $suggestionName") else tr("Open offline maps", "الخرائط"))
                 }
             },
             dismissButton = {

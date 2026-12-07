@@ -67,18 +67,37 @@ class ArabicLayoutTest {
         dao.upsert(current.copy(language = tag))
     }
 
-    @Test
-    fun everyScreenRendersInArabicRightToLeft() {
-        // Fresh install: the map offer comes first. Decline it so the screens can be driven.
-        compose.waitForIdle()
-        if (compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isNotEmpty()) {
-            compose.onAllNodesWithText("Choose another area").onFirst().performClick()
-            compose.waitForIdle()
-            if (compose.onAllNodesWithContentDescription("Back").fetchSemanticsNodes().isNotEmpty()) {
-                compose.onAllNodesWithContentDescription("Back").onFirst().performClick()
+    /** The first-run map offer blocks the whole interface, so it has to go before anything is driven. */
+    private fun dismissFirstRunOffer() {
+        compose.waitUntil(25_000) {
+            compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithText("ثبّت خريطة للبدء").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithContentDescription("Settings").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithContentDescription("الإعدادات").fetchSemanticsNodes().isNotEmpty()
+        }
+        for (label in listOf("Choose another area", "اختر منطقة أخرى")) {
+            if (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()) {
+                compose.onAllNodesWithText(label).onFirst().performClick()
                 compose.waitForIdle()
+                break
             }
         }
+        for (label in listOf("Back", "رجوع")) {
+            if (compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()) {
+                compose.onAllNodesWithContentDescription(label).onFirst().performClick()
+                compose.waitForIdle()
+                break
+            }
+        }
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText("ثبّت خريطة للبدء").fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun everyScreenRendersInArabicRightToLeft() {
+        dismissFirstRunOffer()
 
         waitForText("Map")
         shot("ar-00-map-english")
@@ -98,15 +117,14 @@ class ArabicLayoutTest {
         tapTab("الخريطة")
 
         compose.onAllNodesWithText("الخرائط").onFirst().performClick()
-        compose.waitForIdle()
-        shot("ar-06-offline-maps")
-
         compose.waitUntil(15_000) {
             compose.onAllNodesWithContentDescription("رجوع").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.waitForIdle()
+        shot("ar-06-offline-maps")
+
         compose.onAllNodesWithContentDescription("رجوع").onFirst().performClick()
         compose.waitForIdle()
-
         compose.waitUntil(15_000) {
             compose.onAllNodesWithContentDescription("الإعدادات").fetchSemanticsNodes().isNotEmpty()
         }

@@ -136,3 +136,9 @@ Next: confirm the newest CI run (commit 4373508) passes both jobs, then push tag
 - Launch screenshot from the CI emulator: app opens on the map with Point A/B, five tabs, first-run "Install a map to start" offering Port Said 1.2 MB / Egypt 338.8 MB. Saved at /downloads/shot/release-launch.png.
 - Deleted release v1.0.0 and tag v1.0.0 (204/204). Only releases left: v1.0.1 (APK) and data-v1 (30 assets). Release body now carries a "How this build was checked" section.
 - Still unexercised end to end: the map package download path against the live data-v1 release (parts join, resume, sha). Next: instrumented test on CI that downloads port-said from the real release and opens it.
+
+## 19:10 Arabic pass
+- Screenshot harness works: manual install of both APKs + am instrument + run-as pull (gradle connected tests uninstall the app, which is why the pull came back empty twice).
+- First real Arabic screenshots (/downloads/shots3) showed RTL is correct: title right, actions left, tabs mirrored, Point A on the right and Point B on the left.
+- Real defect found: package names stayed English inside Arabic sentences ("الأقرب لك: Cairo 16.4 MB", button "تحميل Cairo", and the kind word "country"). Fixed with a display-only Arabic name map in ui/PackageLabels.kt plus kindLabel().
+- The first-run dialog was covering every screen in that run because the test never dismissed it; the test now waits for the dialog in either language and closes it before driving the screens.
