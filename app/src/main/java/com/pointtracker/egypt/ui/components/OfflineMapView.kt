@@ -265,7 +265,7 @@ fun OfflineMapView(
     LaunchedEffect(tileKey, storeVersion, mapVersion, viewport) {
         loading = true
         val refs = withContext(Dispatchers.IO) {
-            mapData.refsIn(minLat, minLon, maxLat, maxLon, limit = 160)
+            mapData.refsIn(minLat, minLon, maxLat, maxLon, limit = 64)
         }
         hasCoverage = refs.isNotEmpty()
         if (refs.isEmpty()) {
@@ -286,6 +286,7 @@ fun OfflineMapView(
                 if (!isActive) return@LaunchedEffect
                 geometry = built
                 loading = false
+                mapData.noteRenderedTiles(tiles.size)
             }
         }
         val built = withContext(Dispatchers.Default) { buildGeometry(tiles, camera.metersPerPixel, camera.lat, camera.lon) }
