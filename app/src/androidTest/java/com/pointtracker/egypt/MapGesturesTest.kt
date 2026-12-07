@@ -100,6 +100,37 @@ class MapGesturesTest {
         dao.upsert(current.copy(language = "en", onboardingDone = true))
     }
 
+    private fun setLanguage(code: String) = runBlocking {
+        val dao = PointTrackerApp.get().database.userSettingsDao()
+        val current = dao.get() ?: com.pointtracker.egypt.data.db.UserSettings()
+        dao.upsert(current.copy(language = code, onboardingDone = true))
+    }
+
+    /**
+     * The Arabic screen, with the street names he reads. Taken as a screenshot so the words can be
+     * checked by eye rather than trusted because a test passed.
+     */
+    @Test
+    fun arabicMapShowsStreetNames() {
+        setLanguage("ar")
+        compose.activityRule.scenario.recreate()
+        Thread.sleep(2500)
+        compose.activity.runOnUiThread {
+            val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
+            vm.setPointBFromTap(30.0505, 31.2405)
+        }
+        compose.waitForIdle()
+        Thread.sleep(2500)
+        shot("arabic-01-map.png")
+        compose.onNodeWithTag("map").performTouchInput {
+            swipe(start = center + Offset(40f, 30f), end = center + Offset(-40f, -30f), durationMillis = 400)
+        }
+        compose.waitForIdle()
+        Thread.sleep(2000)
+        shot("arabic-02-panned.png")
+        android.util.Log.i("GESTURE", "arabic screenshots written")
+    }
+
     @Test
     fun pinchZoomsAndDraggingMovesTheCamera() {
         setOnboardingDone()
