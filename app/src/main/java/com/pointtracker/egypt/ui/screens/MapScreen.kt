@@ -73,6 +73,7 @@ fun MapScreen(
     navState: NavigationState,
     places: List<SavedLocation>,
     mapData: com.pointtracker.egypt.data.map.MapDataStore,
+    mapVersion: Int,
     userPaths: List<com.pointtracker.egypt.data.db.UserCreatedPath>,
     showAccuracy: Boolean,
     onSetPointBFromTap: (Double, Double) -> Unit,
@@ -217,6 +218,7 @@ fun MapScreen(
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             OfflineMapView(
                 mapData = mapData,
+                mapVersion = mapVersion,
                 camera = camera,
                 onCameraChange = {
                     camera = it

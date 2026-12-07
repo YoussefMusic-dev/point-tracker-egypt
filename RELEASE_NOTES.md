@@ -2,6 +2,11 @@
 
 An offline GPS point tracker for walking in Egypt. Point A is where you are, Point B is where you want to go, and the app keeps them separate, named, and never rounded.
 
+## What's new in 1.0.3
+
+- **The map opens without freezing.** After installing a map package, the app no longer stops responding. The package is opened, read and drawn off the main thread, the first frame appears immediately and the rest of the map fills in behind it, and the map redraws itself as soon as a package finishes installing instead of waiting for you to move the camera.
+- The renderer now draws the street network as a handful of batched paths and skips detail that is invisible at the current zoom, instead of issuing two draw calls per street segment.
+
 ## What it does
 
 - **Point A and Point B, never confused.** Point A is always your live position. It is never replaced by an old saved point. Point B only changes when you choose it.

@@ -2,7 +2,6 @@ package com.pointtracker.egypt.data.map
 
 import org.json.JSONObject
 import java.io.File
-import java.io.RandomAccessFile
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
@@ -18,11 +17,16 @@ data class TileRef(
 /**
  * A downloaded, installed region package. The package is a zip holding a manifest and one binary
  * tile per 0.05 degree cell. Tiles are read on demand, so a country-sized package never has to fit
- * in memory.
+ * in memory, and the manifest is only parsed when it is first needed.
  */
 class RegionPackage(val file: File) : AutoCloseable {
 
-    val manifest: RegionManifest = run {
+    private val lock = Any()
+
+    private val fileLength: Long = file.length()
+    private val fileModified: Long = file.lastModified()
+
+    val manifest: RegionManifest by lazy {
         val zip = ZipFile(file)
         try {
             val entry: ZipEntry = zip.getEntry("manifest.json")
@@ -34,48 +38,81 @@ class RegionPackage(val file: File) : AutoCloseable {
         }
     }
 
+    private val cellIndex: HashMap<Long, TileRef> by lazy {
+        val map = HashMap<Long, TileRef>(manifest.tiles.size * 2)
+        for (tile in manifest.tiles) map[cellKey(tile.x, tile.y)] = tile
+        map
+    }
+
     private var zip: ZipFile? = null
 
-    private fun zip(): ZipFile {
-        val current = zip
-        if (current != null) return current
-        val opened = ZipFile(file)
-        zip = opened
-        return opened
+    /** Parses the manifest and builds the tile index now, on whatever thread calls this. */
+    fun prepare() {
+        manifest
+        cellIndex
+    }
+
+    /** True when this open package still describes the file on disk. */
+    fun isSameFile(other: File): Boolean =
+        other.length() == fileLength && other.lastModified() == fileModified
+
+    private fun cellKey(x: Int, y: Int): Long = (x.toLong() shl 32) or (y.toLong() and 0xFFFFFFFFL)
+
+    private fun zip(): ZipFile = synchronized(lock) {
+        zip ?: ZipFile(file).also { zip = it }
     }
 
     fun contains(lat: Double, lon: Double): Boolean =
         lat >= manifest.minLat && lat <= manifest.maxLat && lon >= manifest.minLon && lon <= manifest.maxLon
 
     fun tileRefsIn(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double): List<TileRef> {
-        if (maxLat < manifest.minLat || minLat > manifest.maxLat || maxLon < manifest.minLon || minLon > manifest.maxLon) {
+        val m = manifest
+        if (maxLat < m.minLat || minLat > m.maxLat || maxLon < m.minLon || minLon > m.maxLon) {
             return emptyList()
         }
-        val x0 = TileFormat.tileX(maxOf(minLon, manifest.minLon))
-        val x1 = TileFormat.tileX(minOf(maxLon, manifest.maxLon))
-        val y0 = TileFormat.tileY(maxOf(minLat, manifest.minLat))
-        val y1 = TileFormat.tileY(minOf(maxLat, manifest.maxLat))
-        return manifest.tiles.filter { it.x in x0..x1 && it.y in y0..y1 }
+        val index = cellIndex
+        if (index.isEmpty()) return emptyList()
+        val x0 = TileFormat.tileX(maxOf(minLon, m.minLon))
+        val x1 = TileFormat.tileX(minOf(maxLon, m.maxLon))
+        val y0 = TileFormat.tileY(maxOf(minLat, m.minLat))
+        val y1 = TileFormat.tileY(minOf(maxLat, m.maxLat))
+        val cells = (x1 - x0 + 1).toLong() * (y1 - y0 + 1).toLong()
+        if (cells > 250_000L) {
+            // a country-wide view: walking the index is cheaper than probing millions of empty cells
+            return index.values.filter { it.x in x0..x1 && it.y in y0..y1 }
+        }
+        val out = ArrayList<TileRef>(minOf(index.size, 512))
+        for (x in x0..x1) {
+            for (y in y0..y1) {
+                val ref = index[cellKey(x, y)] ?: continue
+                out.add(ref)
+            }
+        }
+        return out
     }
 
     fun readTile(ref: TileRef): MapTile? {
-        val z = zip()
-        val entry = z.getEntry(ref.entry) ?: return null
-        val bytes = z.getInputStream(entry).use { it.readBytes() }
+        val bytes = synchronized(lock) {
+            val z = zip()
+            val entry = z.getEntry(ref.entry) ?: return null
+            z.getInputStream(entry).use { it.readBytes() }
+        }
         return TileCodec.decode(bytes)
     }
 
     fun readTile(x: Int, y: Int): MapTile? {
-        val ref = manifest.tiles.firstOrNull { it.x == x && it.y == y } ?: return null
+        val ref = cellIndex[cellKey(x, y)] ?: return null
         return readTile(ref)
     }
 
     override fun close() {
-        try {
-            zip?.close()
-        } catch (_: Exception) {
+        synchronized(lock) {
+            try {
+                zip?.close()
+            } catch (_: Exception) {
+            }
+            zip = null
         }
-        zip = null
     }
 }
 

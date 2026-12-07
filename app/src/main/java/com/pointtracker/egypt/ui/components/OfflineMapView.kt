@@ -7,12 +7,14 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -42,6 +45,9 @@ import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointGreen
 import com.pointtracker.egypt.ui.theme.PointPurple
 import com.pointtracker.egypt.ui.theme.PointRed
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.floor
 
@@ -56,13 +62,158 @@ data class MapCamera(
 
 private const val METERS_PER_DEG_LAT = 111132.0
 
+/** Cap on how much geometry one screenful is allowed to draw, so a dense city cannot stall a frame. */
+private const val MAX_SEGMENTS = 40_000
+
+/** The geometry of one tile set, in metres east and north of a fixed anchor. */
+private class MapGeometry(
+    val water: Path,
+    val green: Path,
+    val landuse: Path,
+    val parking: Path,
+    val buildings: Path,
+    val roads: Path,
+    val paths: Path,
+    val tracks: Path,
+    val pois: List<MapPoi>,
+    val labels: List<MapLabel>,
+    val anchorLat: Double,
+    val anchorLon: Double,
+    val cosLat: Double
+)
+
+private class MapPoi(val east: Float, val north: Float, val kind: Int)
+private class MapLabel(val east: Float, val north: Float, val text: String)
+
+private fun buildGeometry(tiles: List<MapTile>, mPerPx: Double): MapGeometry {
+    var latSum = 0.0
+    var lonSum = 0.0
+    var counted = 0
+    for (tile in tiles) {
+        for (line in tile.lines) {
+            if (line.points.size < 4) continue
+            latSum += line.points[1]
+            lonSum += line.points[0]
+            counted++
+            break
+        }
+    }
+    val anchorLat = if (counted > 0) latSum / counted else 0.0
+    val anchorLon = if (counted > 0) lonSum / counted else 0.0
+    val cosLat = cos(Math.toRadians(anchorLat)).coerceAtLeast(0.15)
+    val metersPerDegLon = METERS_PER_DEG_LAT * cosLat
+
+    fun east(lon: Double): Float = ((lon - anchorLon) * metersPerDegLon).toFloat()
+    fun north(lat: Double): Float = ((lat - anchorLat) * METERS_PER_DEG_LAT).toFloat()
+
+    val water = Path()
+    val green = Path()
+    val landuse = Path()
+    val parking = Path()
+    val buildings = Path()
+    val roads = Path()
+    val paths = Path()
+    val tracks = Path()
+    val pois = ArrayList<MapPoi>()
+    val labels = ArrayList<MapLabel>()
+
+    // detail that is invisible at country or city scale is skipped instead of drawn
+    val drawBuildings = mPerPx < 2.5
+    val drawMinorPaths = mPerPx < 4.0
+    val drawResidential = mPerPx < 8.0
+    val drawPois = mPerPx < 4.0
+    val drawLabels = mPerPx < 1.6
+
+    var segments = 0
+
+    for (tile in tiles) {
+        for (poly in tile.polys) {
+            if (poly.points.size < 6) continue
+            if (poly.cls == TileFormat.POLY_BUILDING && !drawBuildings) continue
+            val target = when (poly.cls) {
+                TileFormat.POLY_WATER -> water
+                TileFormat.POLY_GREEN -> green
+                TileFormat.POLY_PARKING -> parking
+                TileFormat.POLY_BUILDING -> buildings
+                else -> landuse
+            }
+            var i = 0
+            var first = true
+            while (i + 1 < poly.points.size) {
+                val x = east(poly.points[i])
+                val y = north(poly.points[i + 1])
+                if (first) {
+                    target.moveTo(x, y)
+                    first = false
+                } else {
+                    target.lineTo(x, y)
+                }
+                i += 2
+            }
+            target.close()
+            segments++
+        }
+
+        for (line in tile.lines) {
+            if (line.points.size < 4) continue
+            val minor = line.cls == TileFormat.LINE_FOOTWAY || line.cls == TileFormat.LINE_PEDESTRIAN ||
+                line.cls == TileFormat.LINE_SERVICE || line.cls == TileFormat.LINE_TRACK ||
+                line.cls == TileFormat.LINE_CYCLEWAY || line.cls == TileFormat.LINE_OTHER
+            if (minor && !drawMinorPaths) continue
+            if (line.cls == TileFormat.LINE_RESIDENTIAL && !drawResidential) continue
+            if (segments >= MAX_SEGMENTS) break
+            val target = when (line.cls) {
+                TileFormat.LINE_FOOTWAY, TileFormat.LINE_PEDESTRIAN, TileFormat.LINE_CYCLEWAY -> paths
+                TileFormat.LINE_TRACK -> tracks
+                else -> roads
+            }
+            var i = 0
+            var first = true
+            while (i + 1 < line.points.size) {
+                val x = east(line.points[i])
+                val y = north(line.points[i + 1])
+                if (first) {
+                    target.moveTo(x, y)
+                    first = false
+                } else {
+                    target.lineTo(x, y)
+                }
+                i += 2
+            }
+            segments += line.points.size / 2
+            if (drawLabels) {
+                val name = tile.name(line.nameIndex)
+                if (name != null && line.points.size >= 8) {
+                    val mid = line.points.size / 4 * 2
+                    labels.add(MapLabel(east(line.points[mid]), north(line.points[mid + 1]), name))
+                }
+            }
+        }
+
+        if (drawPois) {
+            for (poi in tile.pois) {
+                pois.add(MapPoi(east(poi.lon), north(poi.lat), poi.kind))
+            }
+        }
+    }
+
+    return MapGeometry(
+        water = water, green = green, landuse = landuse, parking = parking, buildings = buildings,
+        roads = roads, paths = paths, tracks = tracks,
+        pois = pois, labels = labels,
+        anchorLat = anchorLat, anchorLon = anchorLon, cosLat = cosLat
+    )
+}
+
 /**
  * The offline map. Everything drawn here comes from installed packages: no tile server, no network.
- * When nothing is installed for the visible area it says so instead of drawing an empty pretend map.
+ * Tiles are read and their geometry is built off the main thread, a first frame appears as soon as
+ * the first tiles arrive, and the rest fills in while the screen stays responsive.
  */
 @Composable
 fun OfflineMapView(
     mapData: MapDataStore,
+    mapVersion: Int = 0,
     camera: MapCamera,
     onCameraChange: (MapCamera) -> Unit,
     pointA: LivePosition?,
@@ -78,27 +229,53 @@ fun OfflineMapView(
     emptyMessage: String = "No offline map is installed for this area",
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
     var viewport by remember { mutableStateOf(Size(1000f, 1600f)) }
+
+    val halfLat = (viewport.height * camera.metersPerPixel) / 2.0 / METERS_PER_DEG_LAT
+    val cosAtCamera = cos(Math.toRadians(camera.lat)).coerceAtLeast(0.15)
+    val halfLon = (viewport.width * camera.metersPerPixel) / 2.0 / (METERS_PER_DEG_LAT * cosAtCamera)
+    val minLat = camera.lat - halfLat
+    val maxLat = camera.lat + halfLat
+    val minLon = camera.lon - halfLon
+    val maxLon = camera.lon + halfLon
     val tileKey = remember(camera.lat, camera.lon, camera.metersPerPixel, viewport) {
-        val halfLat = (viewport.height * camera.metersPerPixel) / 2.0 / METERS_PER_DEG_LAT
-        val cosLat = cos(Math.toRadians(camera.lat)).coerceAtLeast(0.15)
-        val halfLon = (viewport.width * camera.metersPerPixel) / 2.0 / (METERS_PER_DEG_LAT * cosLat)
-        "${floor((camera.lat - halfLat) * 1000)}/${floor((camera.lat + halfLat) * 1000)}/" +
-            "${floor((camera.lon - halfLon) * 1000)}/${floor((camera.lon + halfLon) * 1000)}"
+        "${floor(minLat * 1000)}/${floor(maxLat * 1000)}/${floor(minLon * 1000)}/${floor(maxLon * 1000)}"
     }
 
-    val tiles by produceState<List<MapTile>>(initialValue = emptyList(), tileKey) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val halfLat = (viewport.height * camera.metersPerPixel) / 2.0 / METERS_PER_DEG_LAT
-            val cosLat = cos(Math.toRadians(camera.lat)).coerceAtLeast(0.15)
-            val halfLon = (viewport.width * camera.metersPerPixel) / 2.0 / (METERS_PER_DEG_LAT * cosLat)
-            mapData.tilesIn(
-                camera.lat - halfLat, camera.lon - halfLon,
-                camera.lat + halfLat, camera.lon + halfLon,
-                limit = 120
-            )
+    var geometry by remember { mutableStateOf<MapGeometry?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var hasCoverage by remember { mutableStateOf(true) }
+
+    LaunchedEffect(tileKey, mapVersion, viewport) {
+        loading = true
+        val refs = withContext(Dispatchers.IO) {
+            mapData.refsIn(minLat, minLon, maxLat, maxLon, limit = 160)
         }
+        hasCoverage = refs.isNotEmpty()
+        if (refs.isEmpty()) {
+            geometry = null
+            loading = false
+            return@LaunchedEffect
+        }
+        // read a first slice, build a first frame, then keep filling in behind it
+        val tiles = ArrayList<MapTile>(refs.size)
+        var published = false
+        for (ref in refs) {
+            if (!isActive) return@LaunchedEffect
+            val tile = withContext(Dispatchers.IO) { mapData.readTile(ref.packageId, ref.ref) } ?: continue
+            tiles.add(tile)
+            if (!published && tiles.size >= 6) {
+                published = true
+                val built = withContext(Dispatchers.Default) { buildGeometry(tiles.toList(), camera.metersPerPixel) }
+                if (!isActive) return@LaunchedEffect
+                geometry = built
+                loading = false
+            }
+        }
+        val built = withContext(Dispatchers.Default) { buildGeometry(tiles, camera.metersPerPixel) }
+        if (!isActive) return@LaunchedEffect
+        geometry = built
+        loading = false
     }
 
     val colors = MaterialTheme.colorScheme
@@ -109,7 +286,7 @@ fun OfflineMapView(
                 .fillMaxSize()
                 .background(if (colors.background.luminance() > 0.5f) Color(0xFFF3F1EC) else Color(0xFF14181C))
                 .pointerInput(Unit) {
-                    detectTransformGestures { centroid, pan, zoom, _ ->
+                    detectTransformGestures { _, pan, zoom, _ ->
                         val cosLat = cos(Math.toRadians(camera.lat)).coerceAtLeast(0.15)
                         val dLat = (pan.y * camera.metersPerPixel) / METERS_PER_DEG_LAT
                         val dLon = (pan.x * camera.metersPerPixel) / (METERS_PER_DEG_LAT * cosLat)
@@ -132,116 +309,81 @@ fun OfflineMapView(
         ) {
             viewport = Size(size.width, size.height)
             val center = Offset(size.width / 2f, size.height / 2f)
-            val cosLat = cos(Math.toRadians(camera.lat)).coerceAtLeast(0.15)
             val mPerPx = camera.metersPerPixel
+            val geo = geometry
+
+            if (geo != null) {
+                val metersPerDegLon = METERS_PER_DEG_LAT * geo.cosLat
+                val camEast = (camera.lon - geo.anchorLon) * metersPerDegLon
+                val camNorth = (camera.lat - geo.anchorLat) * METERS_PER_DEG_LAT
+
+                fun screenX(eastM: Double): Float = (center.x + (eastM - camEast) / mPerPx).toFloat()
+                fun screenY(northM: Double): Float = (center.y - (northM - camNorth) / mPerPx).toFloat()
+
+                // one transform for the whole street network, then a handful of draw calls
+                withTransform({
+                    translate(center.x, center.y)
+                    scale(1f / mPerPx.toFloat(), -1f / mPerPx.toFloat(), pivot = Offset.Zero)
+                    translate(-camEast.toFloat(), -camNorth.toFloat())
+                }) {
+                    val px = mPerPx.toFloat()
+                    if (geo.landuse.isEmpty.not()) drawPath(geo.landuse, color = Color(0xFFE8E4D8))
+                    if (geo.parking.isEmpty.not()) drawPath(geo.parking, color = Color(0xFFDCD6CB))
+                    if (geo.green.isEmpty.not()) drawPath(geo.green, color = Color(0xFFCFE3C2))
+                    if (geo.water.isEmpty.not()) drawPath(geo.water, color = Color(0xFFA8CBE8))
+                    if (geo.buildings.isEmpty.not()) {
+                        drawPath(geo.buildings, color = Color(0xFFD8CFC4))
+                        drawPath(geo.buildings, color = Color(0xFFB9AC9C), style = Stroke(width = 0.8f * px))
+                    }
+                    if (geo.roads.isEmpty.not()) {
+                        drawPath(geo.roads, color = Color(0xFFC9C4BA), style = Stroke(width = 7f * px, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                        drawPath(geo.roads, color = Color(0xFFFFFFFF), style = Stroke(width = 4.5f * px, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    }
+                    if (geo.paths.isEmpty.not()) {
+                        drawPath(geo.paths, color = Color(0xFFB07A4A), style = Stroke(width = 2.2f * px, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    }
+                    if (geo.tracks.isEmpty.not()) {
+                        drawPath(geo.tracks, color = Color(0xFFC2A57A), style = Stroke(width = 1.8f * px))
+                    }
+                }
+
+                if (geo.pois.isNotEmpty() && mPerPx < 4.0) {
+                    for (poi in geo.pois) {
+                        val x = screenX(poi.east.toDouble())
+                        val y = screenY(poi.north.toDouble())
+                        if (x < 0 || y < 0 || x > size.width || y > size.height) continue
+                        val color = when (poi.kind) {
+                            TileFormat.POI_SHOP -> PointPurple
+                            TileFormat.POI_FOOD -> PointAmber
+                            TileFormat.POI_HEALTH -> PointRed
+                            TileFormat.POI_TRANSPORT -> PointBlue
+                            TileFormat.POI_ENTRANCE -> Color(0xFF00897B)
+                            else -> Color(0xFF546E7A)
+                        }
+                        drawCircle(color = color.copy(alpha = 0.75f), radius = 3.5f, center = Offset(x, y))
+                    }
+                }
+
+                if (geo.labels.isNotEmpty() && mPerPx < 1.6) {
+                    val paint = android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        textSize = 22f
+                        color = android.graphics.Color.argb(210, 40, 40, 40)
+                    }
+                    for (label in geo.labels) {
+                        val x = screenX(label.east.toDouble())
+                        val y = screenY(label.north.toDouble())
+                        if (x < 20f || y < 20f || x > size.width - 20f || y > size.height - 20f) continue
+                        drawContext.canvas.nativeCanvas.drawText(label.text, x + 4f, y - 4f, paint)
+                    }
+                }
+            }
 
             fun project(lat: Double, lon: Double): Offset {
+                val cosLat = cos(Math.toRadians(camera.lat)).coerceAtLeast(0.15)
                 val dx = ((lon - camera.lon) * METERS_PER_DEG_LAT * cosLat) / mPerPx
                 val dy = ((lat - camera.lat) * METERS_PER_DEG_LAT) / mPerPx
                 return Offset((center.x + dx).toFloat(), (center.y - dy).toFloat())
-            }
-
-            // polygons: green, water, parking, landuse, buildings
-            for (tile in tiles) {
-                for (poly in tile.polys) {
-                    if (poly.points.size < 6) continue
-                    val path = Path()
-                    var started = false
-                    var i = 0
-                    while (i + 1 < poly.points.size) {
-                        val p = project(poly.points[i], poly.points[i + 1])
-                        if (!started) {
-                            path.moveTo(p.x, p.y)
-                            started = true
-                        } else {
-                            path.lineTo(p.x, p.y)
-                        }
-                        i += 2
-                    }
-                    path.close()
-                    val fill = when (poly.cls) {
-                        TileFormat.POLY_WATER -> Color(0xFFA8CBE8)
-                        TileFormat.POLY_GREEN -> Color(0xFFCFE3C2)
-                        TileFormat.POLY_PARKING -> Color(0xFFDCD6CB)
-                        TileFormat.POLY_LANDUSE -> Color(0xFFE8E4D8)
-                        TileFormat.POLY_BUILDING -> Color(0xFFD8CFC4)
-                        else -> Color(0xFFE0DCD2)
-                    }
-                    drawPath(path, color = fill)
-                    if (poly.cls == TileFormat.POLY_BUILDING) {
-                        drawPath(path, color = Color(0xFFB9AC9C), style = Stroke(width = 0.8f))
-                    }
-                }
-            }
-
-            // street and path geometry
-            for (tile in tiles) {
-                for (line in tile.lines) {
-                    if (line.points.size < 4) continue
-                    val width = when (line.cls) {
-                        TileFormat.LINE_MOTORWAY -> 9f
-                        TileFormat.LINE_TRUNK -> 8f
-                        TileFormat.LINE_PRIMARY -> 7f
-                        TileFormat.LINE_SECONDARY -> 6f
-                        TileFormat.LINE_TERTIARY -> 5f
-                        TileFormat.LINE_RESIDENTIAL -> 4f
-                        TileFormat.LINE_SERVICE -> 2.5f
-                        TileFormat.LINE_FOOTWAY -> 2.2f
-                        TileFormat.LINE_PEDESTRIAN -> 2.6f
-                        TileFormat.LINE_TRACK -> 1.8f
-                        else -> 2f
-                    }
-                    val color = when (line.cls) {
-                        TileFormat.LINE_FOOTWAY, TileFormat.LINE_PEDESTRIAN -> Color(0xFFB07A4A)
-                        TileFormat.LINE_MOTORWAY, TileFormat.LINE_TRUNK -> Color(0xFFE8B04B)
-                        else -> Color(0xFFFFFFFF)
-                    }
-                    var i = 0
-                    while (i + 3 < line.points.size) {
-                        val a = project(line.points[i], line.points[i + 1])
-                        val b = project(line.points[i + 2], line.points[i + 3])
-                        drawLine(color = Color(0xFFC9C4BA), start = a, end = b, strokeWidth = width + 1.6f)
-                        drawLine(color = color, start = a, end = b, strokeWidth = width)
-                        i += 2
-                    }
-                }
-            }
-
-            // street names when zoomed in enough to read them
-            if (mPerPx < 1.6) {
-                val paint = android.graphics.Paint().apply {
-                    isAntiAlias = true
-                    textSize = 22f
-                    color = android.graphics.Color.argb(210, 40, 40, 40)
-                }
-                for (tile in tiles) {
-                    for (line in tile.lines) {
-                        val name = tile.name(line.nameIndex) ?: continue
-                        if (line.points.size < 8) continue
-                        val mid = line.points.size / 4 * 2
-                        val p = project(line.points[mid], line.points[mid + 1])
-                        if (p.x < 20f || p.y < 20f || p.x > size.width - 20f || p.y > size.height - 20f) continue
-                        drawContext.canvas.nativeCanvas.drawText(name, p.x + 4f, p.y - 4f, paint)
-                    }
-                }
-            }
-
-            // points of interest
-            for (tile in tiles) {
-                if (mPerPx > 4.0) break
-                for (poi in tile.pois) {
-                    val p = project(poi.lat, poi.lon)
-                    if (p.x < 0 || p.y < 0 || p.x > size.width || p.y > size.height) continue
-                    val color = when (poi.kind) {
-                        TileFormat.POI_SHOP -> PointPurple
-                        TileFormat.POI_FOOD -> PointAmber
-                        TileFormat.POI_HEALTH -> PointRed
-                        TileFormat.POI_TRANSPORT -> PointBlue
-                        TileFormat.POI_ENTRANCE -> Color(0xFF00897B)
-                        else -> Color(0xFF546E7A)
-                    }
-                    drawCircle(color = color.copy(alpha = 0.75f), radius = 3.5f, center = p)
-                }
             }
 
             // the user's own paths, drawn dashed so they are never mistaken for OSM streets
@@ -332,7 +474,19 @@ fun OfflineMapView(
             }
         }
 
-        if (tiles.isEmpty()) {
+        if (loading) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 12.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            }
+        }
+
+        if (!hasCoverage && !loading) {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -360,7 +514,3 @@ private fun screenToGeo(x: Float, y: Float, camera: MapCamera, size: Size): Pair
 }
 
 private fun Color.luminance(): Float = 0.299f * red + 0.587f * green + 0.114f * blue
-
-private fun DrawScope.drawDashedLine(start: Offset, end: Offset, color: Color, width: Float) {
-    drawLine(color = color, start = start, end = end, strokeWidth = width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f))
-}

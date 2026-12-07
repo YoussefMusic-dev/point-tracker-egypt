@@ -1,36 +1,72 @@
 package com.pointtracker.egypt.data.map
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
+
+/** A tile reference together with the package that holds it. */
+data class PackageTileRef(val packageId: String, val ref: TileRef)
 
 /**
  * The set of installed region packages the app can draw and route from. A package that is listed in
  * the database but whose file is missing is not opened here, so the app never claims coverage it
  * does not physically have.
+ *
+ * Opening a package reads and parses its manifest, which for a country-sized package is close to a
+ * megabyte of JSON, so [reload] runs off the main thread and packages that are already open are
+ * reused instead of parsed again every time another one is added.
  */
 class MapDataStore(private val mapsDir: File) {
 
-    private val cache = TileCache(64)
+    private val cache = TileCache(96)
+
     @Volatile
     private var packages: List<RegionPackage> = emptyList()
+
     @Volatile
     private var loadedSignature: String = ""
 
-    fun reload(installedFiles: List<File>) {
-        val signature = installedFiles.map { it.name + ":" + it.length() }.sorted().joinToString("|")
+    /** How many tiles the last viewport read produced. Used by the device performance test. */
+    @Volatile
+    var lastTileCount: Int = 0
+        private set
+
+    /** Changes whenever the installed set changes, so the map view knows to read its tiles again. */
+    @Volatile
+    var dataVersion: Int = 0
+        private set
+
+    suspend fun reload(installedFiles: List<File>) = withContext(Dispatchers.IO) { reloadBlocking(installedFiles) }
+
+    fun reloadBlocking(installedFiles: List<File>) {
+        val wanted = installedFiles.filter { it.exists() && it.length() > 0 }
+        val signature = wanted
+            .map { it.name + ":" + it.length() + ":" + it.lastModified() }
+            .sorted()
+            .joinToString("|")
         if (signature == loadedSignature) return
         synchronized(this) {
             if (signature == loadedSignature) return
-            packages.forEach { it.close() }
-            packages = installedFiles.filter { it.exists() && it.length() > 0 }.mapNotNull { file ->
-                try {
-                    RegionPackage(file)
-                } catch (_: Exception) {
-                    null
+            val open = packages.associateBy { it.file.absolutePath }
+            val next = wanted.mapNotNull { file ->
+                val existing = open[file.absolutePath]
+                if (existing != null && existing.isSameFile(file)) {
+                    existing
+                } else {
+                    try {
+                        RegionPackage(file).also { it.prepare() }
+                    } catch (_: Exception) {
+                        null
+                    }
                 }
             }
+            val keep = next.map { it.file.absolutePath }.toSet()
+            packages.forEach { if (it.file.absolutePath !in keep) it.close() }
+            packages = next
             loadedSignature = signature
             cache.clear()
+            dataVersion++
         }
     }
 
@@ -45,11 +81,37 @@ class MapDataStore(private val mapsDir: File) {
     fun packagesCovering(lat: Double, lon: Double): List<RegionPackage> =
         packages.filter { it.contains(lat, lon) }
 
+    /** Tile references for the visible area, without reading any tile yet. */
+    fun refsIn(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double, limit: Int = 160): List<PackageTileRef> {
+        val out = ArrayList<PackageTileRef>()
+        for (pkg in packages) {
+            for (ref in pkg.tileRefsIn(minLat, minLon, maxLat, maxLon)) {
+                if (out.size >= limit) return out
+                out.add(PackageTileRef(pkg.manifest.id, ref))
+            }
+        }
+        return out
+    }
+
+    /** Reads one tile from the package that owns it. Call off the main thread. */
+    fun readTile(packageId: String, ref: TileRef): MapTile? {
+        val cached = cache.get(packageId, ref.x, ref.y)
+        if (cached != null) return cached
+        val pkg = packages.firstOrNull { it.manifest.id == packageId } ?: return null
+        val tile = try {
+            pkg.readTile(ref)
+        } catch (_: Exception) {
+            null
+        }
+        if (tile != null) cache.put(packageId, tile)
+        return tile
+    }
+
     fun tilesIn(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double, limit: Int = 400): List<MapTile> {
         val out = ArrayList<MapTile>()
         for (pkg in packages) {
             for (ref in pkg.tileRefsIn(minLat, minLon, maxLat, maxLon)) {
-                if (out.size >= limit) return out
+                if (out.size >= limit) break
                 val cached = cache.get(pkg.manifest.id, ref.x, ref.y)
                 if (cached != null) {
                     out.add(cached)
@@ -66,6 +128,7 @@ class MapDataStore(private val mapsDir: File) {
                 }
             }
         }
+        lastTileCount = out.size
         return out
     }
 

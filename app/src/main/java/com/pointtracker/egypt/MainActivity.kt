@@ -133,6 +133,7 @@ private fun AppRoot(vm: AppViewModel) {
     val routing by vm.routing.collectAsState()
     val message by vm.message.collectAsState()
     val precision by vm.precision.collectAsState()
+    val mapVersion by vm.mapVersion.collectAsState()
 
     var tab by rememberSaveable { mutableStateOf(TAB_MAP) }
     var screen by rememberSaveable { mutableStateOf(SCREEN_NONE) }
@@ -517,6 +518,7 @@ private fun AppRoot(vm: AppViewModel) {
                         navState = navState,
                         places = places,
                         mapData = vm.mapData,
+                        mapVersion = mapVersion,
                         userPaths = allPaths,
                         showAccuracy = settings.showAccuracyCircle,
                         onSetPointBFromTap = { lat, lon -> vm.setPointBFromTap(lat, lon) },

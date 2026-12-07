@@ -58,6 +58,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = app.repository
     val mapRepository = app.mapPackages
     val mapData = app.mapDataStore
+    private val _mapVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
+    /** Bumped whenever the installed packages change, so the map reads its tiles again. */
+    val mapVersion: kotlinx.coroutines.flow.StateFlow<Int> = _mapVersion
     val router = app.router
     val locationEngine = app.locationEngine
     private val navigation = app.navigation
@@ -132,6 +135,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             startLocation(current)
             mapRepository.reconcile()
             mapData.reload(mapRepository.installedFiles())
+            _mapVersion.value = mapData.dataVersion
             _catalog.value = mapRepository.bundledCatalog()
         }
         locationEngine.onFixRecorded = { fix ->
@@ -453,6 +457,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             mapRepository.reconcile()
             mapData.reload(mapRepository.installedFiles())
+            _mapVersion.value = mapData.dataVersion
             recalculateRoute()
         }
     }
@@ -463,6 +468,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (result.isSuccess) {
                 mapRepository.reconcile()
                 mapData.reload(mapRepository.installedFiles())
+                _mapVersion.value = mapData.dataVersion
                 _message.value = "${entry.name} installed and verified"
                 recalculateRoute()
             } else {
@@ -478,6 +484,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             mapRepository.delete(id)
             mapRepository.reconcile()
             mapData.reload(mapRepository.installedFiles())
+            _mapVersion.value = mapData.dataVersion
             _message.value = "Package removed"
         }
     }
