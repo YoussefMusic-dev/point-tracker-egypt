@@ -11,6 +11,11 @@ import kotlin.math.abs
 class MapDataStore(private val mapsDir: File) {
 
     private val cache = TileCache(64)
+
+    /** How many tiles the last viewport read produced. Used by the device performance test. */
+    @Volatile
+    var lastTileCount: Int = 0
+        private set
     @Volatile
     private var packages: List<RegionPackage> = emptyList()
     @Volatile
@@ -47,6 +52,19 @@ class MapDataStore(private val mapsDir: File) {
 
     fun tilesIn(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double, limit: Int = 400): List<MapTile> {
         val out = ArrayList<MapTile>()
+        val result = readTiles(minLat, minLon, maxLat, maxLon, limit, out)
+        lastTileCount = result.size
+        return result
+    }
+
+    private fun readTiles(
+        minLat: Double,
+        minLon: Double,
+        maxLat: Double,
+        maxLon: Double,
+        limit: Int,
+        out: ArrayList<MapTile>
+    ): List<MapTile> {
         for (pkg in packages) {
             for (ref in pkg.tileRefsIn(minLat, minLon, maxLat, maxLon)) {
                 if (out.size >= limit) return out
