@@ -96,7 +96,7 @@ fun CompoundsScreen(
                         tr("No compounds yet", "لا توجد مجمعات بعد"),
                         tr(
                             "Create one for a compound, mall, resort or building you walk inside, then add its points and the paths between them.",
-                            "أنشئ مجمعاً لموقع تمشي داخله، ثم أضف نقاطه والمسارات بينها."
+                            "أنشئ مجمعاً لمكان تتجول فيه، ثم أضف نقاطه والمسارات بينها."
                         )
                     )
                 } else {
