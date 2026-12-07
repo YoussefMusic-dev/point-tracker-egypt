@@ -163,6 +163,14 @@ class MapGesturesTest {
         val zoomed = camera()
         shot("gesture-02-zoomed.png")
 
+        // measure only the drag from here: clear the renderer's counters first
+        try {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("dumpsys gfxinfo com.pointtracker.egypt reset").close()
+        } catch (_: Throwable) {
+        }
+        Thread.sleep(400)
+
         // drag the map: the centre has to move and stay moved
         compose.onNodeWithTag("map").performTouchInput {
             swipe(start = center + Offset(60f, 60f), end = center + Offset(-60f, -40f), durationMillis = 400)
