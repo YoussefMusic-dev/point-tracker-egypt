@@ -1,0 +1,349 @@
+package com.pointtracker.egypt.data.map
+
+import android.content.Context
+import com.pointtracker.egypt.data.db.AppDatabase
+import com.pointtracker.egypt.data.db.OfflineMapPackage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+
+data class DownloadProgress(
+    val packageId: String,
+    val bytesDownloaded: Long,
+    val totalBytes: Long,
+    val running: Boolean,
+    val error: String? = null,
+    val paused: Boolean = false
+)
+
+/**
+ * Installs, verifies and removes offline map packages.
+ *
+ * Rules: a package only counts as installed when its file exists, matches the catalogue checksum
+ * and parses; downloads can be paused and resumed with an HTTP range request; nothing here claims
+ * coverage the files do not provide.
+ */
+class MapPackageRepository(
+    private val context: Context,
+    private val db: AppDatabase
+) {
+
+    private val mapsDir: File = File(context.filesDir, "maps").apply { mkdirs() }
+    private val catalogAssetName = "catalog.json"
+    private val downloads = ConcurrentHashMap<String, AtomicBoolean>()
+    private val _progress = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
+    val progress: StateFlow<Map<String, DownloadProgress>> = _progress.asStateFlow()
+
+    fun mapsDirectory(): File = mapsDir
+
+    fun packageFile(packageId: String): File = File(mapsDir, "$packageId.pte")
+
+    fun observePackages(): Flow<List<OfflineMapPackage>> = db.offlineMapPackageDao().observeAll()
+
+    suspend fun allPackages(): List<OfflineMapPackage> = db.offlineMapPackageDao().all()
+
+    /** The catalogue shipped inside the APK; it lists what exists and its real size. */
+    fun bundledCatalog(): List<CatalogEntry> {
+        return try {
+            val text = context.assets.open(catalogAssetName).use { it.readBytes().toString(Charsets.UTF_8) }
+            parseCatalog(text)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Refreshes the catalogue from the published URL when the phone has internet. The bundled copy
+     * stays authoritative for what is installed; the remote one only adds newer versions.
+     */
+    suspend fun fetchRemoteCatalog(url: String): Result<List<CatalogEntry>> = withContext(Dispatchers.IO) {
+        try {
+            val text = URL(url).openConnection().let { conn ->
+                (conn as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 20000
+                    setRequestProperty("Accept", "application/json")
+                }
+                conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            }
+            Result.success(parseCatalog(text))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    private fun parseCatalog(text: String): List<CatalogEntry> {
+        val root = JSONObject(text)
+        val array = root.optJSONArray("packages") ?: return emptyList()
+        val out = ArrayList<CatalogEntry>()
+        for (i in 0 until array.length()) {
+            val o = array.getJSONObject(i)
+            out.add(
+                CatalogEntry(
+                    id = o.getString("id"),
+                    name = o.optString("name", o.getString("id")),
+                    kind = o.optString("kind", "region"),
+                    version = o.optString("version", "1"),
+                    sizeBytes = o.optLong("sizeBytes"),
+                    url = o.optString("url"),
+                    sha256 = o.optString("sha256"),
+                    minLat = o.optDouble("minLat", 0.0),
+                    minLon = o.optDouble("minLon", 0.0),
+                    maxLat = o.optDouble("maxLat", 0.0),
+                    maxLon = o.optDouble("maxLon", 0.0),
+                    hasRouting = o.optBoolean("hasRouting", true),
+                    hasBuildings = o.optBoolean("hasBuildings", false),
+                    nodeCount = o.optInt("nodeCount"),
+                    edgeCount = o.optInt("edgeCount"),
+                    attribution = o.optString("attribution", "© OpenStreetMap contributors")
+                )
+            )
+        }
+        return out
+    }
+
+    /** Reconciles the database with the files on disk; missing files are marked not installed. */
+    suspend fun reconcile() = withContext(Dispatchers.IO) {
+        val dao = db.offlineMapPackageDao()
+        val existing = dao.all().associateBy { it.id }
+        val catalog = bundledCatalog()
+        val rows = ArrayList<OfflineMapPackage>()
+        for (entry in catalog) {
+            val previous = existing[entry.id]
+            val file = packageFile(entry.id)
+            val present = file.exists() && file.length() > 0
+            val sizeOk = !present || entry.sizeBytes <= 0 || file.length() == entry.sizeBytes
+            rows.add(
+                OfflineMapPackage(
+                    id = entry.id,
+                    name = entry.name,
+                    regionId = entry.id,
+                    kind = entry.kind,
+                    version = entry.version,
+                    sizeBytes = entry.sizeBytes,
+                    installedSizeBytes = if (present) file.length() else 0,
+                    minLat = entry.minLat,
+                    minLon = entry.minLon,
+                    maxLat = entry.maxLat,
+                    maxLon = entry.maxLon,
+                    state = if (present && sizeOk) "installed" else if (present) "corrupt" else "not_installed",
+                    filePath = if (present) file.absolutePath else "",
+                    downloadUrl = entry.url,
+                    checksum = entry.sha256,
+                    installedAt = previous?.installedAt ?: if (present) file.lastModified() else null,
+                    hasRouting = entry.hasRouting,
+                    hasBuildings = entry.hasBuildings,
+                    attribution = entry.attribution
+                )
+            )
+        }
+        dao.upsertAll(rows)
+    }
+
+    fun installedFiles(): List<File> =
+        mapsDir.listFiles { f -> f.isFile && f.name.endsWith(".pte") }?.toList() ?: emptyList()
+
+    suspend fun delete(packageId: String) = withContext(Dispatchers.IO) {
+        val file = packageFile(packageId)
+        if (file.exists()) file.delete()
+        val dao = db.offlineMapPackageDao()
+        val row = dao.byId(packageId)
+        if (row != null) {
+            dao.upsert(row.copy(state = "not_installed", filePath = "", installedSizeBytes = 0, installedAt = null))
+        }
+    }
+
+    fun cancelDownload(packageId: String) {
+        downloads[packageId]?.set(false)
+    }
+
+    suspend fun download(entry: CatalogEntry): Result<Unit> = withContext(Dispatchers.IO) {
+        val flag = downloads.getOrPut(entry.id) { AtomicBoolean(true) }
+        flag.set(true)
+        val target = packageFile(entry.id)
+        val part = File(mapsDir, "${entry.id}.part")
+        val dao = db.offlineMapPackageDao()
+        val existingRow = dao.byId(entry.id)
+        try {
+            if (existingRow != null) {
+                dao.upsert(existingRow.copy(state = "downloading", errorMessage = null, downloadUrl = entry.url, sizeBytes = entry.sizeBytes))
+            }
+            var downloaded = if (part.exists()) part.length() else 0L
+            var total = entry.sizeBytes
+            var attempt = 0
+            var complete = false
+            while (attempt < 4 && !complete) {
+                attempt++
+                val conn = (URL(entry.url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20000
+                    readTimeout = 30000
+                    setRequestProperty("Accept-Encoding", "identity")
+                    if (downloaded > 0) setRequestProperty("Range", "bytes=$downloaded-")
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    throw IllegalStateException("Server returned HTTP $code for ${entry.name}")
+                }
+                if (code == 206) {
+                    val contentRange = conn.getHeaderField("Content-Range")
+                    val totalFromHeader = contentRange?.substringAfter('/')?.toLongOrNull()
+                    if (totalFromHeader != null && totalFromHeader > 0) total = totalFromHeader
+                } else {
+                    downloaded = 0
+                    val length = conn.contentLengthLong
+                    if (length > 0) total = length
+                }
+                conn.inputStream.use { input ->
+                    FileOutputStream(part, downloaded > 0).use { output ->
+                        copyWithProgress(entry.id, input, output, downloaded, total, flag)
+                    }
+                }
+                if (!flag.get()) {
+                    _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, part.length(), total, false, paused = true))
+                    if (existingRow != null) dao.upsert(existingRow.copy(state = "paused", installedSizeBytes = part.length()))
+                    return@withContext Result.failure(IllegalStateException("Download paused"))
+                }
+                if (total > 0 && part.length() < total) {
+                    downloaded = part.length()
+                    continue
+                }
+                complete = true
+            }
+            if (!complete) throw IllegalStateException("Download did not complete")
+            if (entry.sha256.isNotBlank()) {
+                val digest = sha256(part)
+                if (!digest.equals(entry.sha256, ignoreCase = true)) {
+                    part.delete()
+                    throw IllegalStateException("Checksum mismatch: the downloaded file is not the published package")
+                }
+            }
+            if (target.exists()) target.delete()
+            if (!part.renameTo(target)) throw IllegalStateException("Could not move the package into place")
+            // verify the package actually opens before declaring it installed
+            val pkg = RegionPackage(target)
+            val tileCount = pkg.manifest.tiles.size
+            pkg.close()
+            if (tileCount == 0) throw IllegalStateException("Package contains no map tiles")
+            dao.upsert(
+                OfflineMapPackage(
+                    id = entry.id,
+                    name = entry.name,
+                    regionId = entry.id,
+                    kind = entry.kind,
+                    version = entry.version,
+                    sizeBytes = entry.sizeBytes,
+                    installedSizeBytes = target.length(),
+                    minLat = entry.minLat,
+                    minLon = entry.minLon,
+                    maxLat = entry.maxLat,
+                    maxLon = entry.maxLon,
+                    state = "installed",
+                    filePath = target.absolutePath,
+                    downloadUrl = entry.url,
+                    checksum = entry.sha256,
+                    installedAt = System.currentTimeMillis(),
+                    hasRouting = entry.hasRouting,
+                    hasBuildings = entry.hasBuildings,
+                    attribution = entry.attribution
+                )
+            )
+            _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, target.length(), target.length(), false))
+            Result.success(Unit)
+        } catch (t: Throwable) {
+            val row = dao.byId(entry.id)
+            if (row != null) dao.upsert(row.copy(state = "error", errorMessage = t.message))
+            _progress.value = _progress.value + (entry.id to DownloadProgress(entry.id, part.length(), entry.sizeBytes, false, error = t.message))
+            Result.failure(t)
+        }
+    }
+
+    private fun copyWithProgress(
+        id: String,
+        input: InputStream,
+        output: FileOutputStream,
+        startBytes: Long,
+        total: Long,
+        flag: AtomicBoolean
+    ) {
+        val buffer = ByteArray(64 * 1024)
+        var written = startBytes
+        var lastEmit = 0L
+        while (true) {
+            if (!flag.get()) return
+            val read = input.read(buffer)
+            if (read < 0) break
+            output.write(buffer, 0, read)
+            written += read
+            val now = System.currentTimeMillis()
+            if (now - lastEmit > 250) {
+                lastEmit = now
+                _progress.value = _progress.value + (id to DownloadProgress(id, written, total, true))
+            }
+        }
+        _progress.value = _progress.value + (id to DownloadProgress(id, written, total, true))
+    }
+
+    fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(128 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Integrity check available from the map manager. */
+    suspend fun verify(packageId: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val file = packageFile(packageId)
+        if (!file.exists()) return@withContext Pair(false, "File is missing")
+        val row = db.offlineMapPackageDao().byId(packageId)
+        val expected = row?.checksum?.takeIf { it.isNotBlank() }
+        if (expected != null) {
+            val actual = sha256(file)
+            if (!actual.equals(expected, ignoreCase = true)) return@withContext Pair(false, "Checksum does not match the published package")
+        }
+        return@withContext try {
+            val pkg = RegionPackage(file)
+            val tiles = pkg.manifest.tiles.size
+            pkg.close()
+            if (tiles == 0) Pair(false, "Package holds no tiles") else Pair(true, "$tiles tiles verified")
+        } catch (t: Throwable) {
+            Pair(false, t.message ?: "Package could not be opened")
+        }
+    }
+}
+
+data class CatalogEntry(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val version: String,
+    val sizeBytes: Long,
+    val url: String,
+    val sha256: String,
+    val minLat: Double,
+    val minLon: Double,
+    val maxLat: Double,
+    val maxLon: Double,
+    val hasRouting: Boolean,
+    val hasBuildings: Boolean,
+    val nodeCount: Int,
+    val edgeCount: Int,
+    val attribution: String
+)

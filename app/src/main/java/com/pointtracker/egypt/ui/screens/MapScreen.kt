@@ -1,0 +1,514 @@
+package com.pointtracker.egypt.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pointtracker.egypt.core.Geo
+import com.pointtracker.egypt.core.SeparationConfidence
+import com.pointtracker.egypt.data.db.SavedLocation
+import com.pointtracker.egypt.data.routing.RouteResult
+import com.pointtracker.egypt.location.LivePosition
+import com.pointtracker.egypt.nav.NavigationDestination
+import com.pointtracker.egypt.nav.NavigationState
+import com.pointtracker.egypt.ui.components.ConfirmDialog
+import com.pointtracker.egypt.ui.components.InfoBanner
+import com.pointtracker.egypt.ui.components.KeyValueRow
+import com.pointtracker.egypt.ui.components.MapCamera
+import com.pointtracker.egypt.ui.components.OfflineMapView
+import com.pointtracker.egypt.ui.components.SectionCard
+import com.pointtracker.egypt.ui.components.TextEntryDialog
+import com.pointtracker.egypt.ui.theme.PointAmber
+import com.pointtracker.egypt.ui.theme.PointBlue
+import com.pointtracker.egypt.ui.theme.PointGreen
+import com.pointtracker.egypt.ui.theme.PointRed
+import com.pointtracker.egypt.ui.tr
+
+@Composable
+fun MapScreen(
+    locationState: com.pointtracker.egypt.location.LocationState,
+    pointB: NavigationDestination?,
+    route: RouteResult?,
+    routing: Boolean,
+    navState: NavigationState,
+    places: List<SavedLocation>,
+    mapData: com.pointtracker.egypt.data.map.MapDataStore,
+    userPaths: List<com.pointtracker.egypt.data.db.UserCreatedPath>,
+    showAccuracy: Boolean,
+    onSetPointBFromTap: (Double, Double) -> Unit,
+    onSetPointBFromPlace: (SavedLocation) -> Unit,
+    onSetPointBFromCoords: (Double, Double) -> Unit,
+    onClearPointB: () -> Unit,
+    onFreezeA: () -> Unit,
+    onUnfreezeA: () -> Unit,
+    onSavePointA: () -> Unit,
+    onOpenPrecision: () -> Unit,
+    onOpenCompare: () -> Unit,
+    onStartNavigation: () -> Unit,
+    onStopNavigation: () -> Unit,
+    onPauseNavigation: () -> Unit,
+    onResumeNavigation: () -> Unit,
+    onOpenMaps: () -> Unit,
+    onOpenPlaces: () -> Unit
+) {
+    var camera by remember {
+        mutableStateOf(
+            MapCamera(
+                lat = locationState.displayed?.lat ?: 30.0444,
+                lon = locationState.displayed?.lon ?: 31.2357,
+                metersPerPixel = 1.2
+            )
+        )
+    }
+    var followed by remember { mutableStateOf(true) }
+    var pickMode by remember { mutableStateOf(false) }
+    var showPointBPicker by remember { mutableStateOf(false) }
+    var showCoordDialog by remember { mutableStateOf(false) }
+    var showStopConfirm by remember { mutableStateOf(false) }
+
+    val position = locationState.displayed
+    if (followed && position != null && navState.active) {
+        camera = camera.withCenter(position.lat, position.lon)
+    }
+
+    val straightLine = if (position != null && pointB != null) {
+        Geo.distanceMeters(position.lat, position.lon, pointB.lat, pointB.lon)
+    } else null
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            tr("POINT A — CURRENT LOCATION", "النقطة أ — موقعك الحالي"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PointBlue,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (position != null) Geo.formatLatLon(position.lat, position.lon)
+                            else tr("Waiting for a GPS fix", "في انتظار إشارة GPS"),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (position != null) Geo.formatAccuracy(position.accuracyM) else "--",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if ((position?.accuracyM ?: 999f) > 20f) PointRed else PointGreen
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                when {
+                                    locationState.frozen -> tr("frozen", "مثبتة")
+                                    locationState.tracking -> tr("live", "مباشر")
+                                    else -> tr("stopped", "متوقف")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (position?.isMock == true) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    tr("SIMULATED", "محاكاة"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PointRed,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            tr("POINT B — DESTINATION", "النقطة ب — الوجهة"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PointRed,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (pointB != null) Geo.formatLatLon(pointB.lat, pointB.lon)
+                            else tr("not set", "غير محددة"),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            pointB?.name?.takeIf { it.isNotBlank() } ?: "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DistancePill(
+                        tr("Straight line", "خط مستقيم"),
+                        straightLine?.let { Geo.formatDistance(it) } ?: "--",
+                        PointAmber
+                    )
+                    DistancePill(
+                        tr("Walking route", "مسار المشي"),
+                        route?.takeIf { it.ok }?.let { Geo.formatDistance(it.distanceM) } ?: "--",
+                        PointBlue
+                    )
+                    DistancePill(
+                        tr("Remaining", "المتبقي"),
+                        if (navState.active) Geo.formatDistance(navState.remainingM) else "--",
+                        PointGreen
+                    )
+                    if (position != null) {
+                        DistancePill(
+                            tr("Accuracy", "الدقة"),
+                            Geo.formatAccuracy(position.accuracyM),
+                            if (position.accuracyM > 20f) PointRed else PointGreen
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            OfflineMapView(
+                mapData = mapData,
+                camera = camera,
+                onCameraChange = {
+                    camera = it
+                    followed = false
+                },
+                pointA = position,
+                pointB = pointB,
+                route = route?.takeIf { it.ok },
+                savedPlaces = places,
+                userPaths = userPaths,
+                showAccuracyCircle = showAccuracy,
+                onTap = if (pickMode) { lat, lon ->
+                    onSetPointBFromTap(lat, lon)
+                    pickMode = false
+                } else null,
+                emptyMessage = tr(
+                    "No offline map installed for this area. Open Offline Maps and install Egypt or your city.",
+                    "لا توجد خريطة محفوظة لهذه المنطقة. افتح الخرائط وحمّل مصر أو مدينتك."
+                ),
+                modifier = Modifier.fillMaxSize()
+            )
+            if (pickMode) {
+                InfoBanner(
+                    tr("Tap the map to set Point B", "اضغط على الخريطة لتحديد النقطة ب"),
+                    color = PointRed,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(12.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                FilledTonalButton(onClick = {
+                    followed = true
+                    position?.let { camera = camera.withCenter(it.lat, it.lon) }
+                }) { Text(tr("Recenter", "توسيط")) }
+                Spacer(Modifier.height(6.dp))
+                FilledTonalButton(onClick = { camera = camera.zoomed(1.6) }) { Text("+") }
+                Spacer(Modifier.height(6.dp))
+                FilledTonalButton(onClick = { camera = camera.zoomed(1 / 1.6) }) { Text("−") }
+            }
+        }
+
+        if (navState.active) {
+            NavigationPanel(
+                navState = navState,
+                onPause = onPauseNavigation,
+                onResume = onResumeNavigation,
+                onStop = { showStopConfirm = true }
+            )
+        } else {
+            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                    if (route != null && !route.ok) {
+                        InfoBanner(
+                            route.errorDetail ?: tr("No route available", "لا يوجد مسار"),
+                            color = PointRed
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    if (locationState.message != null) {
+                        InfoBanner(locationState.message, color = PointAmber)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Button(onClick = { showPointBPicker = true }) {
+                            Icon(Icons.Filled.LocationOn, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(tr("Set Point B", "تحديد النقطة ب"))
+                        }
+                        OutlinedButton(onClick = onSavePointA) {
+                            Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(tr("Save Point A", "حفظ النقطة أ"))
+                        }
+                        OutlinedButton(onClick = onOpenPrecision) {
+                            Text(tr("Precision", "دقة التسجيل"))
+                        }
+                        OutlinedButton(onClick = onOpenCompare) {
+                            Text(tr("Compare", "مقارنة"))
+                        }
+                        if (locationState.frozen) {
+                            OutlinedButton(onClick = onUnfreezeA) { Text(tr("Unfreeze A", "تحرير أ")) }
+                        } else {
+                            OutlinedButton(onClick = onFreezeA) { Text(tr("Freeze A", "تثبيت أ")) }
+                        }
+                        Button(
+                            onClick = onStartNavigation,
+                            enabled = pointB != null && position != null,
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = PointGreen)
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                            Text(tr("Navigate", "ابدأ التوجيه"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPointBPicker) {
+        PointBPickerDialog(
+            places = places,
+            position = position,
+            onDismiss = { showPointBPicker = false },
+            onPickMap = {
+                showPointBPicker = false
+                pickMode = true
+            },
+            onPickPlace = {
+                onSetPointBFromPlace(it)
+                showPointBPicker = false
+            },
+            onPickCoords = {
+                showPointBPicker = false
+                showCoordDialog = true
+            },
+            onClear = {
+                onClearPointB()
+                showPointBPicker = false
+            }
+        )
+    }
+
+    if (showCoordDialog) {
+        TextEntryDialog(
+            title = tr("Enter Point B coordinates", "أدخل إحداثيات النقطة ب"),
+            label = tr("latitude, longitude", "خط العرض، خط الطول"),
+            initial = pointB?.let { "${Geo.formatCoord(it.lat)}, ${Geo.formatCoord(it.lon)}" } ?: "",
+            onConfirm = { text ->
+                val parts = text.split(",").map { it.trim() }
+                val lat = parts.getOrNull(0)?.toDoubleOrNull()
+                val lon = parts.getOrNull(1)?.toDoubleOrNull()
+                if (lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0) {
+                    onSetPointBFromCoords(lat, lon)
+                }
+                showCoordDialog = false
+            },
+            onDismiss = { showCoordDialog = false }
+        )
+    }
+
+    if (showStopConfirm) {
+        ConfirmDialog(
+            title = tr("Stop navigation?", "إيقاف التوجيه؟"),
+            text = tr(
+                "The walk will be saved to your history.",
+                "سيتم حفظ المشوار في السجل."
+            ),
+            confirmLabel = tr("Stop", "إيقاف"),
+            onConfirm = {
+                onStopNavigation()
+                showStopConfirm = false
+            },
+            onDismiss = { showStopConfirm = false }
+        )
+    }
+}
+
+@Composable
+private fun DistancePill(label: String, value: String, color: Color) {
+    Card(
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.12f))
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = color)
+            Text(value, style = MaterialTheme.typography.titleMedium, color = color)
+        }
+    }
+}
+
+@Composable
+private fun NavigationPanel(
+    navState: NavigationState,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onStop: () -> Unit
+) {
+    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 4.dp) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            if (navState.arrived) {
+                InfoBanner(
+                    tr("You have arrived at Point B", "وصلت إلى النقطة ب"),
+                    color = PointGreen
+                )
+                Spacer(Modifier.height(6.dp))
+            } else if (navState.offRoute) {
+                InfoBanner(
+                    tr("You are off the route, recalculating", "أنت بعيد عن المسار، جاري إعادة الحساب"),
+                    color = PointRed
+                )
+                Spacer(Modifier.height(6.dp))
+            }
+            KeyValueRow(tr("Remaining", "المتبقي"), Geo.formatDistance(navState.remainingM))
+            KeyValueRow(tr("Walked", "المشى"), Geo.formatDistance(navState.walkedM))
+            KeyValueRow(
+                tr("Arrival in", "الوصول بعد"),
+                if (navState.etaSeconds > 0) Geo.formatDuration(navState.etaSeconds) else "--"
+            )
+            KeyValueRow(
+                tr("Speed", "السرعة"),
+                String.format(java.util.Locale.US, "%.1f m/s", navState.currentSpeedMps)
+            )
+            KeyValueRow(
+                tr("Accuracy", "الدقة"),
+                Geo.formatAccuracy(navState.accuracyM),
+                valueColor = if ((navState.accuracyM ?: 999f) > 20f) PointRed else null
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (navState.paused) {
+                    Button(onClick = onResume) { Text(tr("Resume", "استئناف")) }
+                } else {
+                    OutlinedButton(onClick = onPause) { Text(tr("Pause", "إيقاف مؤقت")) }
+                }
+                OutlinedButton(onClick = onStop) {
+                    Text(tr("Stop", "إنهاء"), color = PointRed)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PointBPickerDialog(
+    places: List<SavedLocation>,
+    position: LivePosition?,
+    onDismiss: () -> Unit,
+    onPickMap: () -> Unit,
+    onPickPlace: (SavedLocation) -> Unit,
+    onPickCoords: () -> Unit,
+    onClear: () -> Unit
+) {
+    val sorted = remember(places, position) {
+        if (position == null) places
+        else places.sortedBy { Geo.distanceMeters(position.lat, position.lon, it.lat, it.lon) }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Choose Point B", "اختر النقطة ب")) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onPickMap, modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("Pick a point on the map", "اختيار نقطة من الخريطة"))
+                }
+                TextButton(onClick = onPickCoords, modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("Enter latitude and longitude", "إدخال خط العرض والطول"))
+                }
+                if (places.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(tr("Saved places", "الأماكن المحفوظة"), style = MaterialTheme.typography.labelLarge)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp)
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        Column {
+                            sorted.take(40).forEach { place ->
+                                TextButton(
+                                    onClick = { onPickPlace(place) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Text(place.name, style = MaterialTheme.typography.bodyLarge)
+                                        if (position != null) {
+                                            Text(
+                                                Geo.formatDistance(
+                                                    Geo.distanceMeters(position.lat, position.lon, place.lat, place.lon)
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(tr("Close", "إغلاق")) }
+        },
+        dismissButton = {
+            TextButton(onClick = onClear) {
+                Text(tr("Clear Point B", "إزالة النقطة ب"), color = PointRed)
+            }
+        }
+    )
+}

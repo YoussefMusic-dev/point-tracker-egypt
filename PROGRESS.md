@@ -1,0 +1,104 @@
+# Point Tracker Egypt — build state
+
+Target: one finished APK with the whole specification, published only on a pass.
+Deadline: task expires Tue Dec 8 2026 15:37 EET.
+
+## Environment (workspace box, all inside ~/dev)
+- JDK 17: ~/dev/tools/jdk-17.0.21.1+2
+- Android SDK: ~/dev/tools/sdk (platform 35, build-tools 35.0.0 + 34.0.0, platform-tools)
+- Gradle 8.9: ~/dev/tools/gradle-8.9/bin/gradle (wrapper present in project)
+- Build: `cd ~/dev/pt && export JAVA_HOME=~/dev/tools/jdk-17.0.21.1+2 ANDROID_HOME=~/dev/tools/sdk && ./gradlew :app:compileDebugKotlin`
+- Project root: ~/dev/pt  (package com.pointtracker.egypt)
+- Versions: AGP 8.7.3, Kotlin 2.0.21, KSP 2.0.21-1.0.28, Compose BOM 2024.10.01, Room 2.6.1, minSdk 26, target/compile 35.
+
+## Done
+- Gradle project, manifest, theme, icons, strings skeleton. Compiles.
+- core/Geo.kt — Vincenty inverse + haversine, bearing, destination, projection, mercator, distance/coord formatting.
+- core/GpsFilter.kt — jump/worse-fix rejection, stationary detection, separation confidence enum.
+- data/db/Entities.kt — all 12 tables from spec §17. Daos.kt — DAOs. AppDatabase.kt.
+- data/map/TileFormat.kt — binary tile format (PTT1) + codec (Kotlin side of the pipeline contract).
+- data/map/RegionPackage.kt — zip package + manifest parse + TileCache.
+- data/map/MapDataStore.kt — installed packages, tilesIn bbox, tileAt, nearestFeatureName.
+- data/routing/PedestrianRouter.kt — A* over OSM tiles + user compound paths, edge/node snapping, connector-only compound joins, honest error reasons.
+- location/LocationEngine.kt — fused + GPS fallback + GNSS satellite counts, filter integration, freeze Point A, mock detection.
+- nav/NavigationController.kt — nav state, projection progress, off-route streak, arrival, ETA, walked distance.
+- PointTrackerApp, AppRepository (thin), NavigationService stub.
+
+## Next (in order)
+1. data/map/MapPackageRepository.kt — catalog (asset JSON + optional remote), download w/ Range resume, sha256 verify, install/uninstall, states in DB.
+2. data/repo/AppRepository.kt — full: seeding default categories, nearby sorted by distance from A, settings upsert, history save.
+3. export/ImportExport.kt — GPX, KML, GeoJSON, CSV, backup/restore zip.
+4. UI: theme (light/dark, RTL), MapCanvas (custom renderer over MapDataStore tiles), screens: Map (A/B), Saved places, Place edit, Precision record, Compare nearby, Routes, Compounds (path drawing), History, Offline maps, Settings. Navigation bar with 7 destinations.
+5. strings.xml en + values-ar complete.
+6. Tests: Geo (Vincenty vs known), tile codec round-trip (with a Python-generated fixture), router on a synthetic graph, filter, formatting, DB (Robolectric).
+7. tools/build_packages.py — pyosmium pipeline: PBF -> PTT1 tiles -> zip + manifest; regions for Egypt + governorates + cities.
+8. GitHub: token via cloud browser (config-b saving browser was busy at 15:40), repo YoussefMusic-dev/point-tracker-egypt, CI with stable keystore + emulator (GitHub runners have KVM), release asset.
+9. Emulator drive in CI: install APK, run instrumented tests, screenshots; publish release only on pass.
+
+## Notes / decisions
+- No Hilt (manual construction in PointTrackerApp) to protect the build; invisible to the user, note internally.
+- Map rendering is our own Canvas renderer over the PTT1 tiles (no third-party map engine), so the map and the routing graph come from the same verified package.
+- Egypt map data: mapsforge country file 183.6 MB exists but we use our own pipeline from Geofabrik egypt-latest.osm.pbf (179 MB) so map + routing ship as one consistent package.
+
+## Update 15:55 EET Dec 7
+- GitHub API token obtained (account YoussefMusic-dev, scopes repo+workflow) and saved at /tmp/ghtoken in the workspace box. Browser lease released, outcome recorded.
+- data/map/MapPackageRepository.kt written: catalog (bundled asset + remote), resumable download with Range, sha256 verify, install/open verification, pause/cancel, delete, reconcile with disk.
+- tools/build_packages.py: OSM PBF -> PTT1 tiles; two modes: --pbf + --tile-cache (parse once, write all tiles + tiles-index.json) and single-region packaging. Requires `pip install osmium`.
+- tools/make_packages.py: tile cache -> per-region .pte zips + catalog.json (25 regions defined incl. Egypt-wide and city extracts).
+- Tile header bug fixed (10 ints, matches TileCodec).
+Still to do: AppRepository full, ImportExport, all UI + strings, tests, catalog asset, CI workflow with keystore + emulator, repo push, release.
+
+## Update 16:01 EET Dec 7
+- ui/theme/Theme.kt (light+dark Material3, RTL), ui/L.kt (bilingual tr() helper, LocalArabic), ui/components/Common.kt (SectionCard, KeyValueRow, ConfirmDialog with Cancel as the prominent default, TextEntryDialog, InfoBanner, EmptyState).
+- ui/components/OfflineMapView.kt: Canvas renderer over PTT1 tiles - polygons, street classes, street names above zoom, POIs, dashed user paths, route, track, all saved markers (never clustered away), accuracy circle, Point A and B markers, pan/zoom/tap. Says so plainly when no package covers the area.
+- ui/AppViewModel.kt: central state (location, nav, route, precision session with mean/spread, packages, catalogue), route recompute, navigation start/stop with history save, precision sampling, package download/delete/verify.
+- ui/screens/MapScreen.kt: Point A / Point B panel with straight-line vs walking route vs remaining, action row (Set B, Save A, Precision, Compare, Freeze A, Navigate), navigation panel, Point B picker (map / coords / saved place / clear).
+- data/repo/AppRepository.kt full: seeding categories, newLocation, deleteLocation with photo cleanup, nearby, nearDuplicates, compounds, paths, routes, history, deleteAllUserData.
+Next: PlaceEdit, SavedPlaces, Precision, Compare, Routes, Compounds, History, OfflineMaps, Settings, MainActivity nav, ImportExport, tests, catalog asset, CI.
+
+## Update 16:05 EET Dec 7
+- ui/screens/PlacesScreens.kt: SavedPlaces (search, sort by name/newest/nearest, category chips, distance from A, set-as-B, delete with confirm) + PlaceEditScreen (name, description, category, colour, 7-decimal lat/lon, building/floor/zone/entrance, tags, notes, Photo Picker attachments, delete with confirm).
+- ui/screens/PrecisionCompareScreens.kt: PrecisionScreen (live accuracy big, satellites, averaging session with mean/best/average/scatter, save as place, honest explanation) and CompareScreen (two points, separation, N-S and E-W differences, lat/lon deltas, confidence verdict at current accuracy).
+Remaining: Routes, Compounds, History, OfflineMaps, Settings screens; MainActivity + nav; ImportExport (GPX/KML/GeoJSON/CSV/backup); catalog.json asset; tests; CI workflow + keystore + emulator; repo push + release.
+
+## 16:16 EET - full UI compiles, debug APK assembles
+- ImportExport.exportBackup made suspend (Room suspend DAO calls).
+- MainActivity rewritten: real shell (top bar with Offline maps + Settings, bottom NavigationBar with Map/Places/Routes/Compounds/History), overlay screens for OfflineMaps, Settings, PlaceEdit (new/existing, compound preset), Precision, Compare; runtime permission request (fine/coarse + POST_NOTIFICATIONS); file pickers for GPX/KML/GeoJSON/CSV export, import, backup, restore; snackbar wired to ViewModel message; keep-screen-on from settings; theme + RTL from settings.
+- ViewModel additions: createPlace (with pending photos), saveSettings (restarts location engine), deleteAllData.
+- OfflineMapsScreen and SettingsScreen got an optional onBack arrow.
+- assets/catalog.json placeholder {"packages":[]} (replaced by the real catalogue from tools/make_packages.py at release).
+- `:app:compileDebugKotlin` BUILD SUCCESSFUL 16:12; `:app:assembleDebug` BUILD SUCCESSFUL 16:16 -> app-debug.apk 10,634,985 bytes.
+Next: unit tests (Geo/GpsFilter/tile codec/router), then OSM pipeline.
+
+## 16:20-16:26 EET - tests pass, Egypt pipeline hit an out-of-memory wall
+- Unit tests: 32 tests, 0 failures (`:app:testDebugUnitTest`). GeoTest (11), GpsFilterTest (11), TileCodecTest (5), PipelineTileTest (5).
+- Pipeline proven on Monaco: osmium installed, monaco-latest.osm.pbf (709,533 B) -> 2 tiles in 0.9 s; real tile 148_875.bin (561 nodes / 565 edges / 86 lines / 53 polys / 3 POIs / 31 names) is checked in at app/src/test/resources/tiles/ and decoded by PipelineTileTest. Note: the pipeline keeps a few boundary-crossing nodes just outside a tile (12 of 561, max 0.0002 deg) so geometry and graph stay continuous; the test asserts a 0.01 deg margin and >90% inside.
+- Egypt PBF downloaded complete: ~/data/egypt-latest.osm.pbf = 179,401,204 bytes (matches the published size).
+- build_packages.py on the full Egypt extract was Killed during "pass 1: ways" - the box has ~2 GB RAM and pass 1 keeps every way (node refs + tags) in Python dicts. Not a data problem; a memory design problem.
+- Fix planned: rewrite build_packages.py to stream in one pass with pyosmium `apply_file(locations="sparse_file_array,/tmp/pte-nodes.cache")` so way node coordinates come from a disk-backed index, and flush per-tile records to temp files when buffers exceed ~50 MB. Then a second cheap pass for POI nodes. Memory then stays flat regardless of extract size.
+
+## 16:27-16:30 EET - pipeline rewritten to stream, memory fixed, speed is the new limit
+- build_packages.py rewritten: one pass with pyosmium `apply_file(locations="sparse_file_array,<tmp>")` plus per-tile spool files (SpoolWriter, 256 open handles max) and a per-tile assembly stage (finish_tile). Memory is flat: 210 MB RSS while scanning the Egypt extract (was killed at ~2 GB before).
+- Verified behaviour-preserving: Monaco rebuilt with the new code gives byte-identical tiles (770,016 and 31,907 bytes, same header counts 13043/14302/3576/1897/814/1652 and 561/565/86/53/3/31).
+- main() now takes --pbf --tile-cache [--rows LOW-HIGH] [--bbox ...]; packaging stays in make_packages.py.
+- Hard constraint discovered: backgrounded processes are killed when a bash call returns, and each bash call is capped at ~115 s, so a long build must either finish inside one call or be resumable.
+- Speed measured: one full pass over the 179 MB Egypt extract takes more than 100 s (user time 48 s of 100 s wall, so it is I/O bound) and had not reached 250k ways. A full pass is roughly 25+ minutes, which is why per-band passes are not free either.
+Next step for the next run: build the pyosmium node index ONCE into a file (osmium.index.create_map("sparse_file_array,/tmp/pte-idx")), then run band passes that reuse that index so each band pass is a cheap way-only scan; drive the bands across successive bash calls. Then make_packages.py, size the packages, and report the exact byte counts.
+
+## 16:32 EET - pipeline split into two resumable stages (spool, assemble)
+- Measured plain parse of the Egypt extract: 21,500,453 nodes, 2,433,912 ways in 55.6 s with locations=False. With the node location cache the same pass takes over 100 s, so it must run inside a single bash call (capped at ~115 s) or be split.
+- build_packages.py now takes `--stage all|spool|assemble` (default all). `spool` scans and writes per-tile spool files; `assemble` turns spool files into tiles and skips tiles already on disk, so assembly is resumable across calls. The spool directory is only cleared on a spool/all run.
+- Next run: `python3 build_packages.py --pbf ~/data/egypt-latest.osm.pbf --tile-cache ~/data/cache-egypt --stage spool` with timeout 115 (expect it to finish or come close), then repeat `--stage assemble` until the spool directory is empty, then make_packages.py.
+
+## 16:33 EET - the locations pass does not fit in one call; switch to a coordinate-file design
+- Ran `--stage spool` on Egypt with timeout 112: killed, but it wrote 6468 spool files / 102 MB before dying, and user time was 1m49s of 1m52s, so the pass is CPU bound (pyosmium builds a 21.5M-entry location cache on top of the 56 s parse). That spool directory is PARTIAL and must be discarded (a spool run clears it).
+- Decision: stop using pyosmium's location cache. Three stages, each of which fits inside one call or is resumable:
+  1. `--stage nodes` (new, ~56 s): scan nodes only, no locations; append struct('<qii') (id, lat_e7, lon_e7) to <cache>/_coords.bin. PBF nodes are id-ordered, so the file is already sorted by id.
+  2. `--stage ways` (new, ~56 s): scan ways only, no locations; write a way spool of (line/poly class, flags, walkable, name, node refs) records, memory flat.
+  3. `--stage assemble` (resumable): load _coords.bin into array('q') ids plus array('i') lat/lon (about 344 MB, fits), read the way spool sequentially, resolve refs with bisect (C-speed), then write per-tile spool records and finish tiles. Checkpoint the way-spool offset after each flush so a killed run resumes where it stopped.
+- Then: make_packages.py to build per-region .pte + catalog.json, size everything, and only then touch GitHub CI.
+
+## 16:36 EET - coordinate file built for all Egypt (stage nodes works, fits in one call)
+- `--stage nodes` completed in 78 s: ~/data/cache-egypt/_coords.bin = 344,007,248 bytes = 21,500,453 nodes x 16 bytes (id, lat_e7, lon_e7), id-ordered. This replaces pyosmium's location cache entirely.
+- Remaining pipeline work for next run: add `--stage ways` (way spool with node refs and attributes, no locations), then `--stage assemble` (load _coords.bin into array('q') ids + array('i') lat/lon, bisect refs, write per-tile spools and tiles, checkpoint the way-spool offset so it resumes after a kill). Then make_packages.py.
+- Fixed: the tile-assembly loop no longer runs (or crashes) on the nodes-only stage.
