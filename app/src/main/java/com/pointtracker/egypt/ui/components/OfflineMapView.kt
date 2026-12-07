@@ -27,7 +27,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -338,32 +339,52 @@ fun OfflineMapView(
                 fun screenX(eastM: Double): Float = (center.x + (eastM - camEast) / mPerPx).toFloat()
                 fun screenY(northM: Double): Float = (center.y - (northM - camNorth) / mPerPx).toFloat()
 
-                // one transform for the whole street network, then a handful of draw calls
-                withTransform({
-                    translate(center.x, center.y)
-                    scale(1f / mPerPx.toFloat(), -1f / mPerPx.toFloat(), pivot = Offset.Zero)
-                    translate(-camEast.toFloat(), -camNorth.toFloat())
-                }) {
-                    val px = mPerPx.toFloat()
-                    if (geo.landuse.isEmpty.not()) drawPath(geo.landuse, color = Color(0xFFE8E4D8))
-                    if (geo.parking.isEmpty.not()) drawPath(geo.parking, color = Color(0xFFDCD6CB))
-                    if (geo.green.isEmpty.not()) drawPath(geo.green, color = Color(0xFFCFE3C2))
-                    if (geo.water.isEmpty.not()) drawPath(geo.water, color = Color(0xFFA8CBE8))
-                    if (geo.buildings.isEmpty.not()) {
-                        drawPath(geo.buildings, color = Color(0xFFD8CFC4))
-                        drawPath(geo.buildings, color = Color(0xFFB9AC9C), style = Stroke(width = 0.8f * px))
-                    }
-                    if (geo.roads.isEmpty.not()) {
-                        drawPath(geo.roads, color = Color(0xFFC9C4BA), style = Stroke(width = 7f * px, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                        drawPath(geo.roads, color = Color(0xFFFFFFFF), style = Stroke(width = 4.5f * px, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                    }
-                    if (geo.paths.isEmpty.not()) {
-                        drawPath(geo.paths, color = Color(0xFFB07A4A), style = Stroke(width = 2.2f * px, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                    }
-                    if (geo.tracks.isEmpty.not()) {
-                        drawPath(geo.tracks, color = Color(0xFFC2A57A), style = Stroke(width = 1.8f * px))
-                    }
+                // The street network is drawn through the native canvas so the transform order is
+                // unambiguous: translate to the centre, scale metres to pixels, then move the camera
+                // to the middle of the screen.
+                val native = drawContext.canvas.nativeCanvas
+                val checkpoint = native.save()
+                native.translate(center.x, center.y)
+                native.scale(1f / mPerPx.toFloat(), -1f / mPerPx.toFloat())
+                native.translate(-camEast.toFloat(), -camNorth.toFloat())
+
+                val fillPaint = android.graphics.Paint().apply {
+                    isAntiAlias = true
+                    style = android.graphics.Paint.Style.FILL
                 }
+                val strokePaint = android.graphics.Paint().apply {
+                    isAntiAlias = true
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                    strokeJoin = android.graphics.Paint.Join.ROUND
+                }
+                val px = mPerPx.toFloat()
+                fun fillPath(path: Path, color: Color) {
+                    fillPaint.color = color.toArgb()
+                    native.drawPath(path.asAndroidPath(), fillPaint)
+                }
+                fun strokePath(path: Path, color: Color, widthPx: Float) {
+                    strokePaint.color = color.toArgb()
+                    strokePaint.strokeWidth = widthPx * px
+                    native.drawPath(path.asAndroidPath(), strokePaint)
+                }
+
+                if (!geo.landuse.isEmpty) fillPath(geo.landuse, Color(0xFFE8E4D8))
+                if (!geo.parking.isEmpty) fillPath(geo.parking, Color(0xFFDCD6CB))
+                if (!geo.green.isEmpty) fillPath(geo.green, Color(0xFFCFE3C2))
+                if (!geo.water.isEmpty) fillPath(geo.water, Color(0xFFA8CBE8))
+                if (!geo.buildings.isEmpty) {
+                    fillPath(geo.buildings, Color(0xFFD8CFC4))
+                    strokePath(geo.buildings, Color(0xFFB9AC9C), 0.8f)
+                }
+                if (!geo.roads.isEmpty) {
+                    strokePath(geo.roads, Color(0xFFC9C4BA), 7f)
+                    strokePath(geo.roads, Color(0xFFFFFFFF), 4.5f)
+                }
+                if (!geo.paths.isEmpty) strokePath(geo.paths, Color(0xFFB07A4A), 2.2f)
+                if (!geo.tracks.isEmpty) strokePath(geo.tracks, Color(0xFFC2A57A), 1.8f)
+
+                native.restoreToCount(checkpoint)
 
                 if (geo.pois.isNotEmpty() && mPerPx < 4.0) {
                     for (poi in geo.pois) {
