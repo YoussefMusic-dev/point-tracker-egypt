@@ -104,7 +104,7 @@ class MapOpenPerformanceTest {
     }
 
     @Test
-    fun downloadingRegionsThenOpeningTheMapKeepsTheMainThreadFree() {
+    fun downloadingRegionsThenOpeningTheMapKeepsTheMainThreadFree() = runBlocking {
         assumeTrue(
             "network and performance test: pass -e perfE2e true",
             InstrumentationRegistry.getArguments().getString("perfE2e") == "true"
