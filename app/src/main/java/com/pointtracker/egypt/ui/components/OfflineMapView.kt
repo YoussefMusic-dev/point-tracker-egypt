@@ -328,6 +328,10 @@ fun OfflineMapView(
     var hasCoverage by remember { mutableStateOf(true) }
 
     LaunchedEffect(tileKey, storeVersion, mapVersion, viewport) {
+        // Wait for the camera to settle before rebuilding: rebuilding on every frame of a drag is
+        // what made panning and pinching feel rough. A new key cancels this effect, so a gesture
+        // in progress simply postpones the work until the fingers stop.
+        if (geometry != null) delay(140)
         loading = true
         val refs = withContext(Dispatchers.IO) {
             mapData.refsIn(minLat, minLon, maxLat, maxLon, limit = 64)
