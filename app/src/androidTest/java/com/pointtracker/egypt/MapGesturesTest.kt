@@ -117,7 +117,7 @@ class MapGesturesTest {
         Thread.sleep(2500)
         compose.activity.runOnUiThread {
             val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
-            vm.setPointBFromTap(30.0505, 31.2405)
+            vm.setPointBFromTap(30.0554, 31.2405)
         }
         compose.waitForIdle()
         Thread.sleep(2500)
@@ -140,7 +140,7 @@ class MapGesturesTest {
         // a destination, so the line between A and B is on screen for the screenshot
         compose.activity.runOnUiThread {
             val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
-            vm.setPointBFromTap(30.0505, 31.2405)
+            vm.setPointBFromTap(30.0554, 31.2405)
         }
         compose.waitForIdle()
         Thread.sleep(1200)
