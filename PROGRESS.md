@@ -120,3 +120,10 @@ App changes this stretch:
 - First device run failed with NoSuchMethodError in androidx.tracing (espresso/test platform mismatch). Fixed by adding androidTestImplementation androidx.tracing:tracing:1.2.0 and granting POST_NOTIFICATIONS in the test rule.
 
 Next: confirm the newest CI run (commit 4373508) passes both jobs, then push tag v1.0.0 to build and publish the signed APK, and report the download link.
+
+## 17:19 release verification (v1.0.0 published, v1.0.1 in flight)
+- Run 47850157858 all three jobs success. Release v1.0.0 published 17:17 EET, asset point-tracker-egypt-v1.0.0.apk 7,235,067 bytes, sha256 df109f97...4308c.
+- apksigner verify: v2 scheme true, signer CN=Point Tracker Egypt, O=YoussefMusic-dev, C=EG, cert sha256 043c9dd515cf1e4c154b64641d02cd6a3663dd3738bc69cbe96ed3d27a4c3aec. aapt2: com.pointtracker.egypt, versionCode 1, versionName 1.0.0, minSdk 26, targetSdk 35, launcher .MainActivity.
+- Found: data-v1 catalog.json asset was missing the "parts" list for egypt (only the single egypt.pte url, which is not an asset). Deleted and re-uploaded the app's own catalogue; data-v1 catalog.json is now byte-identical (sha256 498cd4e1...) to assets/catalog.json inside the APK.
+- Added to the release job: install the signed APK on the API 34 emulator, launch MainActivity, assert resumed activity, fail on FATAL EXCEPTION, save a screenshot artifact. Bumped versionCode 2 / versionName 1.0.1, tag v1.0.1, run 47852580899.
+- After v1.0.1 verifies: delete release v1.0.0 + tag so only one version exists.

@@ -112,23 +112,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -e
-            APK=app/build/outputs/apk/release/app-release.apk
-            adb install -r "$APK"
-            adb shell pm list packages | grep -q com.pointtracker.egypt
-            adb logcat -c
-            adb shell am start -W -n com.pointtracker.egypt/com.pointtracker.egypt.MainActivity
-            sleep 15
-            RESUMED="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -2)"
-            echo "RESUMED: $RESUMED"
-            echo "$RESUMED" | grep -q com.pointtracker.egypt
-            if adb logcat -d | grep -q 'FATAL EXCEPTION'; then
-              adb logcat -d | grep -A40 'FATAL EXCEPTION'
-              exit 1
-            fi
-            adb exec-out screencap -p > release-launch.png
-            ls -l release-launch.png
+          script: bash .github/scripts/install-check.sh
       - name: Upload the launch screenshot
         if: always()
         uses: actions/upload-artifact@v4
