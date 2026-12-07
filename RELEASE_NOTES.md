@@ -1,0 +1,28 @@
+# Point Tracker Egypt
+
+An offline GPS point tracker for walking in Egypt. Point A is where you are, Point B is where you want to go, and the app keeps them separate, named, and never rounded.
+
+## What it does
+
+- **Point A and Point B, never confused.** Point A is always your live position. It is never replaced by an old saved point. Point B only changes when you choose it.
+- **Saved places that stay separate.** Two places five metres apart are stored as two places with their own names and full-precision coordinates. Nothing is merged, rounded, deleted or hidden because it is close to something else.
+- **Honest accuracy.** The app shows the accuracy the phone reports and tells you when two nearby points cannot be confidently told apart at that accuracy. It never claims five-metre accuracy.
+- **Offline maps of Egypt.** Real OpenStreetMap data built into packages: the whole country, regions, or your city. The map and the walking network come from the same package, so routing never depends on the internet.
+- **Offline pedestrian routing.** A real walking graph with footpaths, steps, one-way streets, and access rules. It does not invent roads and does not silently fall back to online routing.
+- **Live navigation.** Walking distance, remaining distance, off-route detection, and a walked track that ignores impossible GPS jumps.
+- **Compounds.** Build your own network of gates, entrances, stairs and paths inside a compound, and route through it.
+- **Walking history.** Every walk you finish is kept with distance, duration and track, and can be deleted.
+- **Import and export.** GPX, KML, GeoJSON and CSV, plus a full backup and restore.
+- **English and Arabic**, light and dark.
+
+## Installing
+
+1. Download the APK from the release.
+2. Open it on the phone and allow installing from this source when Android asks.
+3. On first launch, allow precise location, then open **Offline maps** and install your city (Cairo is about 16 MB). The whole country is available as a separate download.
+
+## Honest limits
+
+- Phone GPS accuracy is typically 5 to 20 metres in the open and much worse between buildings. The app reports what it gets and warns when close-range positioning is unreliable.
+- Two points closer together than the current accuracy cannot be told apart with confidence, and the app says so instead of pretending.
+- Map data is © OpenStreetMap contributors, ODbL 1.0. Coverage of private compounds and new buildings varies, and the app never assumes a compound is fully mapped.
