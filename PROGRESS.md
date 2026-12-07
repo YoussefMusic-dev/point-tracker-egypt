@@ -168,3 +168,7 @@ Next: confirm the newest CI run (commit 4373508) passes both jobs, then push tag
 - 20:52 parent follow-up (staged for next build, NOT pushed): compounds are مجموعات everywhere - مجموعاتي, المجموعات tab,
   لا توجد مجموعات بعد, مجموعة جديدة, اسم المجموعة, حذف هذه المجموعة؟, ستُحذف المجموعة ومساراتها, snackbars, and the empty-state
   instruction "أنشئ مجموعة لمكان تتجول فيه، ثم أضف نقاطها والمسارات بينها." No مجمع left in the Arabic copy.
+- 20:53 CORRECTION: the shipped source used the مجمع family consistently (مجمعاتي / المجمعات / مجمع جديد / اسم المجمع /
+  لا توجد مجمعات بعد). English UI and the spec both say "Compounds" (§ "4. My Compounds", nav list "Compounds"), so the
+  مجموعات change was reverted. Staged for the next build: only the empty-state line,
+  "أنشئ مجمعاً لمكان تتجول فيه، ثم أضف نقاطه والمسارات بينها." Diff vs the published commit 7eeec88 is that one line.
