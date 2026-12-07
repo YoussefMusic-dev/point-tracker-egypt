@@ -113,19 +113,29 @@ class MapGesturesTest {
      * in them, so the only reliable place to drag is the strip of map between them. This drags at a
      * stated fraction of the height and returns the camera afterwards.
      */
-    private fun dragAcrossMap(heightFraction: Float): Triple<Double, Double, Double> {
+    private fun dragAcrossMap(heightFraction: Float, durationMillis: Long = 500): Triple<Double, Double, Double> {
         val bounds = compose.onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
         val y = bounds.top + bounds.height * heightFraction
+        val before = camera()
         compose.onNodeWithTag("map").performTouchInput {
             swipe(
                 start = Offset(bounds.left + bounds.width * 0.75f, y),
-                end = Offset(bounds.left + bounds.width * 0.25f, y),
-                durationMillis = 500
+                end = Offset(bounds.left + bounds.width * 0.25f, y - bounds.height * 0.06f),
+                durationMillis = durationMillis
             )
         }
+        val immediate = camera()
         compose.waitForIdle()
         Thread.sleep(900)
-        return camera()
+        val after = camera()
+        val line = "drag y=" + heightFraction + " dur=" + durationMillis +
+            " before=" + before.first + "," + before.second +
+            " immediate=" + immediate.first + "," + immediate.second +
+            " after=" + after.first + "," + after.second +
+            " bounds=" + bounds.left + "," + bounds.top + "," + bounds.right + "," + bounds.bottom
+        android.util.Log.i("GESTURE", line)
+        FileOutputStream(File(outDir, "drag-diag.txt"), true).use { it.write((line + "\n").toByteArray()) }
+        return after
     }
 
     /**
@@ -186,8 +196,8 @@ class MapGesturesTest {
         // find the strip of map between the two cards that actually receives the drag
         var band = -1f
         var panned = zoomed
-        for (candidate in listOf(0.45f, 0.40f, 0.52f, 0.35f, 0.58f)) {
-            val after = dragAcrossMap(candidate)
+        for (candidate in listOf(0.5f, 0.35f, 0.65f)) {
+            val after = dragAcrossMap(candidate, 900L)
             val shifted = kotlin.math.abs(after.first - zoomed.first) + kotlin.math.abs(after.second - zoomed.second)
             android.util.Log.i("GESTURE", "drag band $candidate shifted the camera by $shifted")
             if (shifted > 0.00005) {

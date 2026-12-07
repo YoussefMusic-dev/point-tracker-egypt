@@ -114,8 +114,13 @@ fun MapScreen(
     var showStopConfirm by remember { mutableStateOf(false) }
 
     val position = locationState.displayed
-    if (followed && position != null && navState.active) {
-        camera = camera.withCenter(position.lat, position.lon)
+    // Follow the walk only when a new fix arrives and the user has not taken the map over. This
+    // used to run during composition, so every frame put the camera back on the walker.
+    LaunchedEffect(followed, position?.lat, position?.lon, navState.active) {
+        val fix = position
+        if (followed && fix != null && navState.active) {
+            camera = camera.withCenter(fix.lat, fix.lon)
+        }
     }
 
     val straightLine = if (position != null && pointB != null) {
