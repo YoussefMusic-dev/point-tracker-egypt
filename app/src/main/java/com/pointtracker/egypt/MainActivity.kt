@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -55,6 +56,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -623,17 +626,37 @@ private fun AppRoot(vm: AppViewModel) {
 }
 
 /**
- * A bottom-bar label that stays on one line. "Compounds" is too long for its slot at the smallest
- * width the app supports, and letting it wrap broke the word in half ("Compou nds").
+ * A bottom-bar label that always fits on one line. "Compounds" is too long for its slot at the
+ * smallest width the app supports: left alone it broke in half ("Compou nds"), and simply
+ * forbidding the wrap cut it off. So the label is measured and the text shrinks until it fits.
  */
 @Composable
 private fun TabLabel(text: String) {
-    Text(
-        text = text,
-        maxLines = 1,
-        softWrap = false,
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-        modifier = Modifier.fillMaxWidth()
-    )
+    val measurer = rememberTextMeasurer()
+    val base = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
+    BoxWithConstraints {
+        val slot = constraints.maxWidth
+        val size = remember(text, slot) {
+            var candidate = 12f
+            while (candidate > 8.5f) {
+                val laid = measurer.measure(
+                    text = AnnotatedString(text),
+                    style = base.copy(fontSize = candidate.sp),
+                    maxLines = 1,
+                    softWrap = false
+                )
+                if (laid.size.width <= slot) break
+                candidate -= 0.5f
+            }
+            candidate.sp
+        }
+        Text(
+            text = text,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.Center,
+            style = base.copy(fontSize = size),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
