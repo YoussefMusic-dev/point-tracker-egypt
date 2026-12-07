@@ -32,6 +32,11 @@ class MapDataStore(private val mapsDir: File) {
     var lastTileCount: Int = 0
         private set
 
+    /** Called by the map view once it has tiles on screen. Used by the device performance test. */
+    fun noteRenderedTiles(count: Int) {
+        lastTileCount = count
+    }
+
     /** Changes whenever the installed set changes, so the map view knows to read its tiles again. */
     @Volatile
     var dataVersion: Int = 0

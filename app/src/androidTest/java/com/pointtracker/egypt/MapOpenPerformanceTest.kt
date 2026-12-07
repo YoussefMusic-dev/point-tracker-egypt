@@ -176,6 +176,14 @@ class MapOpenPerformanceTest {
             }
             panDelayMs = dog.maxDelayMs
 
+            // a picture of the map after the downloads, so the tiles can be looked at, not just counted
+            try {
+                val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                FileOutputStream(File(outDir, "perf-map.png")).use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            } catch (t: Throwable) {
+                report.appendLine("screenshot failed: " + t.message)
+            }
+
             report.appendLine(
                 "first tiles drawn after ${firstTilesMs}ms (tiles=${store.lastTileCount}); " +
                     "worst main thread delay while panning ${panDelayMs}ms"

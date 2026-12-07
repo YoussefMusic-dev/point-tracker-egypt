@@ -281,6 +281,7 @@ fun OfflineMapView(
         if (!isActive) return@LaunchedEffect
         geometry = built
         loading = false
+        mapData.noteRenderedTiles(tiles.size)
     }
 
     val colors = MaterialTheme.colorScheme
