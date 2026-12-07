@@ -172,3 +172,19 @@ Next: confirm the newest CI run (commit 4373508) passes both jobs, then push tag
   لا توجد مجمعات بعد). English UI and the spec both say "Compounds" (§ "4. My Compounds", nav list "Compounds"), so the
   مجموعات change was reverted. Staged for the next build: only the empty-state line,
   "أنشئ مجمعاً لمكان تتجول فيه، ثم أضف نقاطه والمسارات بينها." Diff vs the published commit 7eeec88 is that one line.
+
+## 22:38 EET Dec 7 - ANR fix (v1.0.3, in verification)
+Cause (all main-thread):
+1. AppViewModel called mapData.reload() on Main after every download/verify/delete and at startup; reload opened every
+   package zip and parsed manifest.json (country package: 940 KB JSON, 11,429 tiles), with no reuse between calls.
+2. OfflineMapView's tile loader was keyed only on camera+viewport, so a newly installed package never redrew until the user panned.
+3. Renderer issued two drawLine calls per street segment and decoded up to 120 tiles before the first frame.
+Fix:
+- MapDataStore.reload is suspend + Dispatchers.IO, reuses open packages (isSameFile), RegionPackage manifest is lazy with a
+  cell index and a locked zip; MapDataStore.refsIn/readTile allow streaming; dataVersion bumps on reload.
+- OfflineMapView streams refs -> tiles -> geometry (6 tiles = first frame, 64 tile cap), draws via batched Paths in metre space
+  with one transform, LOD by zoom, spinner while loading, empty card only when there is no coverage, and watches
+  mapData.dataVersion so any install path redraws the map.
+- versionCode 4 / versionName 1.0.3; perf test MapOpenPerformanceTest + .github/scripts/perf-e2e.sh + perf-e2e job.
+Measured on the fixed build (emulator, real downloads): reload on main 23-51 ms, worst main delay 0 ms, pan 120 ms.
+Still open: the perf test's tiles-on-screen counter (harness), now wired to the drawing path; awaiting a green run to tag v1.0.3.
