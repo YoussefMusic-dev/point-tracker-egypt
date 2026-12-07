@@ -301,6 +301,8 @@ fun PlaceEditScreen(
     var showDelete by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val photoCopyError = tr("Could not copy the photo", "تعذر نسخ الصورة")
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
             try {
@@ -310,8 +312,8 @@ fun PlaceEditScreen(
                     target.outputStream().use { output -> input.copyTo(output) }
                 }
                 onAddPhoto(target.absolutePath)
-            } catch (t: Throwable) {
-                error = tr("Could not copy the photo", "تعذر نسخ الصورة")
+            } catch (_: Throwable) {
+                error = photoCopyError
             }
         }
     }

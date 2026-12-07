@@ -71,6 +71,8 @@ import com.pointtracker.egypt.data.db.SavedLocation
 import com.pointtracker.egypt.data.db.UserCreatedPath
 import com.pointtracker.egypt.data.db.UserSettings
 import com.pointtracker.egypt.export.ImportExport
+import com.pointtracker.egypt.export.ImportNotice
+import com.pointtracker.egypt.export.ImportResult
 import com.pointtracker.egypt.ui.AppViewModel
 import com.pointtracker.egypt.ui.screens.CompareScreen
 import com.pointtracker.egypt.ui.screens.CompoundsScreen
@@ -214,8 +216,8 @@ private fun AppRoot(vm: AppViewModel) {
         if (wanted.isNotEmpty()) permissionLauncher.launch(wanted.toTypedArray())
     }
 
-    fun importMessage(result: ImportExport.ImportResult): String = when (result.notice) {
-        ImportExport.ImportNotice.IMPORTED -> {
+    fun importMessage(result: ImportResult): String = when (result.notice) {
+        ImportNotice.IMPORTED -> {
             val added = result.placesAdded
             val skipped = result.skipped
             trStatic(
@@ -224,27 +226,27 @@ private fun AppRoot(vm: AppViewModel) {
                 "تم استيراد $added مكان محفوظ" + if (skipped > 0) "، وتم تجاهل $skipped" else ""
             )
         }
-        ImportExport.ImportNotice.NO_PLACES -> trStatic(
+        ImportNotice.NO_PLACES -> trStatic(
             isArabic,
             "No places found in that file",
             "لا توجد أماكن في هذا الملف"
         )
-        ImportExport.ImportNotice.COULD_NOT_READ -> trStatic(
+        ImportNotice.COULD_NOT_READ -> trStatic(
             isArabic,
             "Could not read the chosen file",
             "تعذر قراءة الملف المختار"
         )
-        ImportExport.ImportNotice.RESTORED -> trStatic(
+        ImportNotice.RESTORED -> trStatic(
             isArabic,
             "Restored ${result.placesAdded} place(s)",
             "تمت استعادة ${result.placesAdded} مكان محفوظ"
         )
-        ImportExport.ImportNotice.COULD_NOT_READ_BACKUP -> trStatic(
+        ImportNotice.COULD_NOT_READ_BACKUP -> trStatic(
             isArabic,
             "Could not read the backup file",
             "تعذر قراءة ملف النسخة الاحتياطية"
         )
-        ImportExport.ImportNotice.RESTORE_FAILED -> trStatic(
+        ImportNotice.RESTORE_FAILED -> trStatic(
             isArabic,
             "The backup could not be restored",
             "تعذر استعادة النسخة الاحتياطية"
