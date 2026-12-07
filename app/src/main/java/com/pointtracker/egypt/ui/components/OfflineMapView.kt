@@ -365,7 +365,6 @@ fun OfflineMapView(
                     " refs=" + refs.size + " tiles=" + tiles.size + " segments=" + built.segmentCount +
                     " roadsEmpty=" + built.roads.isEmpty() + " pois=" + built.pois.size +
                     " roadChunks=" + built.roads.size + " buildingChunks=" + built.buildings.size +
-                    " camEast=" + camEast + " camNorth=" + camNorth +
                     " anchor=" + built.anchorLat + "," + built.anchorLon +
                     " roadBounds=" + built.roads.firstOrNull()?.getBounds() +
                     " buildingBounds=" + built.buildings.firstOrNull()?.getBounds() +
@@ -453,8 +452,33 @@ fun OfflineMapView(
                         geo.roads.firstOrNull()?.let {
                             drawPath(it, Color(0xFFFF00FF), style = Stroke(width = 2f * px))
                         }
+                        // two squares 240 m apart: if the transform applies, they are 200 px apart
+                        // on screen; if it does not, they overlap near the top-left corner
+                        drawRect(
+                            color = Color(0xFFFF0000),
+                            topLeft = Offset(camEast.toFloat() - 80f, camNorth.toFloat() - 80f),
+                            size = Size(160f, 160f)
+                        )
+                        drawRect(
+                            color = Color(0xFF0000FF),
+                            topLeft = Offset(camEast.toFloat() + 160f, camNorth.toFloat() - 80f),
+                            size = Size(160f, 160f)
+                        )
                     }
 
+                }
+
+                if (com.pointtracker.egypt.BuildConfig.DEBUG) {
+                    val b = geo.roads.firstOrNull()?.getBounds()
+                    if (b != null) {
+                        android.util.Log.i(
+                            "MAP",
+                            "draw camEast=" + camEast + " camNorth=" + camNorth + " px=" + px +
+                                " center=" + center + " chunks=" + geo.roads.size +
+                                " roadScreen=" + screenX(b.left.toDouble()) + "," + screenY(b.top.toDouble()) +
+                                ".." + screenX(b.right.toDouble()) + "," + screenY(b.bottom.toDouble())
+                        )
+                    }
                 }
 
                 if (geo.pois.isNotEmpty() && mPerPx < 4.0) {
