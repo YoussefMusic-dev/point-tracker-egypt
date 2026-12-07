@@ -102,3 +102,21 @@ Next step for the next run: build the pyosmium node index ONCE into a file (osmi
 - `--stage nodes` completed in 78 s: ~/data/cache-egypt/_coords.bin = 344,007,248 bytes = 21,500,453 nodes x 16 bytes (id, lat_e7, lon_e7), id-ordered. This replaces pyosmium's location cache entirely.
 - Remaining pipeline work for next run: add `--stage ways` (way spool with node refs and attributes, no locations), then `--stage assemble` (load _coords.bin into array('q') ids + array('i') lat/lon, bisect refs, write per-tile spools and tiles, checkpoint the way-spool offset so it resumes after a kill). Then make_packages.py.
 - Fixed: the tile-assembly loop no longer runs (or crashes) on the nodes-only stage.
+
+## 16:44-16:57 EET - data packaged and uploaded, app release pipeline in CI
+
+Data (done, verified):
+- Egypt tile cache: 11,429 tiles, 584 MB raw, 11,265,338 graph nodes, 12,186,180 walkable edges. Cairo tile 624_600 has 38,462 nodes / 42,924 edges / 8,164 street lines / 12,384 building polygons.
+- 25 packages built by make_packages.py. Country package egypt.pte = 338,807,431 bytes. City sizes from 1.2 MB (Port Said) to 106 MB (Nile Delta).
+- Parent confirmed 339 MB with the user, city-first default approved, GitHub release hosting approved (tag data-v1, catalogue in the body, checksums must match).
+- Release data-v1 created, 30 assets uploaded (24 single packages + egypt split into 5 parts of 70 MB + catalog.json). Verified: the 5 parts concatenate to sha256 03293edf...6594 which is exactly the catalogue value; every asset size matches the catalogue; all 29 package URLs return 200 and honour Range requests (206).
+- app/src/main/assets/catalog.json is now the real catalogue with parts for egypt; the app downloads parts sequentially, verifies the whole-file sha256, resumes with a .resume.json sidecar and Range requests, and only marks a package installed after the checksum and a successful open.
+
+App changes this stretch:
+- Multi-part download support in MapPackageRepository (CatalogEntry.parts, fetchInto with range resume, resume sidecar).
+- First-run dialog: if no package is installed it offers the smallest package covering the current position (Cairo 16.4 MB) or the whole country with its real size, then opens Offline Maps if dismissed.
+- README.md, docs/LIMITATIONS.md, RELEASE_NOTES.md added (spec section 21 deliverables).
+- CI: .github/workflows/android.yml with three jobs (build+unit tests, emulator device run, signed release on v* tag). Keystore generated locally (pointtracker-release.jks, gitignored) and stored as repo secrets KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD.
+- First device run failed with NoSuchMethodError in androidx.tracing (espresso/test platform mismatch). Fixed by adding androidTestImplementation androidx.tracing:tracing:1.2.0 and granting POST_NOTIFICATIONS in the test rule.
+
+Next: confirm the newest CI run (commit 4373508) passes both jobs, then push tag v1.0.0 to build and publish the signed APK, and report the download link.
