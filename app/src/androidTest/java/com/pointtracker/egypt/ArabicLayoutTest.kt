@@ -3,9 +3,9 @@ package com.pointtracker.egypt
 import android.Manifest
 import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -68,9 +68,16 @@ class ArabicLayoutTest {
         if (compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isNotEmpty()) {
             compose.onAllNodesWithText("Choose another area").onFirst().performClick()
             compose.waitForIdle()
+            if (compose.onAllNodesWithContentDescription("Back").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onAllNodesWithContentDescription("Back").onFirst().performClick()
+                compose.waitForIdle()
+            }
         }
 
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithContentDescription("Settings").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithContentDescription("Settings").onFirst().performClick()
         waitForText("Language and appearance")
         shot("ar-00-settings-english")
 
