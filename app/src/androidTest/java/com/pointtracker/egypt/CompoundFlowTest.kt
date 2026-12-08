@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -360,9 +361,18 @@ class CompoundFlowTest {
         assertTrue("a connection 32 m from any street must say so", notJoined)
 
         // 6. tapping a path says the same thing in plain words
-        clickText("Corner 1 → Corner 2", useLast = true)
+        // the path rows sit at the bottom of a scrolling panel, so bring the row into view first
+        val rows = compose.onAllNodesWithText("Corner 1 → Corner 2", substring = true)
+        if (rows.fetchSemanticsNodes().isEmpty()) {
+            dump("no-path-rows")
+            throw AssertionError("the path row is not on the compound screen")
+        }
+        runCatching { rows.onLast().performScrollTo() }
         compose.waitForIdle()
-        Thread.sleep(800)
+        Thread.sleep(400)
+        rows.onLast().performClick()
+        compose.waitForIdle()
+        Thread.sleep(900)
         dump("compound-08-path-details")
         shot("compound-08-path-details.png")
         clickText("Close", useLast = true)
