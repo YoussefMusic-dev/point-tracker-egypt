@@ -241,7 +241,7 @@ class LocationEngine(private val context: Context) {
             accuracyM = if (location.hasAccuracy()) location.accuracy else 0f,
             altitudeM = if (location.hasAltitude()) location.altitude else null,
             speedMps = if (location.hasSpeed()) location.speed else null,
-            bearingDeg = if (location.hasBearing()) location.bearing else null,
+            bearingDeg = LocationProbe.bearingDegOverride ?: if (location.hasBearing()) location.bearing else null,
             timestampMs = if (location.time > 0) location.time else System.currentTimeMillis(),
             provider = location.provider ?: source,
             isMock = isMock(location)
