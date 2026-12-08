@@ -2,6 +2,10 @@
 
 An offline GPS point tracker for walking in Egypt. Point A is where you are, Point B is where you want to go, and the app keeps them separate, named, and never rounded.
 
+## What's new in 1.0.6
+
+- **Asking for a route twice no longer closes the app.** Setting a destination while a route was still being worked out could crash the app: the walking graph was being rebuilt underneath the search that was reading it. Route requests now go through one at a time, so a second tap waits its turn instead of closing the screen.
+
 ## What's new in 1.0.5
 
 - **The arrival time keeps working when you stand still.** It used to show "--" the moment the phone reported no speed, which is exactly what happens when you stop to look at the screen. It now falls back to your own average walking speed for this walk, and only shows "--" before you have moved at all.
