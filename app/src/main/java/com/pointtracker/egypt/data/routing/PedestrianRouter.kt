@@ -59,6 +59,10 @@ enum class RouteError {
  */
 class PedestrianRouter(private val mapData: MapDataStore) {
 
+    // prepare() and route() share the node and edge arrays, and the view model can start a second
+    // route before the first has finished, so they are serialised on one lock.
+    private val lock = Any()
+
     private val nodeLat = ArrayList<Double>()
     private val nodeLon = ArrayList<Double>()
     private val nodeOsmId = ArrayList<Long>()
@@ -158,7 +162,7 @@ class PedestrianRouter(private val mapData: MapDataStore) {
     private fun other(edgeIndex: Int, node: Int): Int =
         if (edgeA[edgeIndex] == node) edgeB[edgeIndex] else edgeA[edgeIndex]
 
-    fun clear() {
+    fun clear() = synchronized(lock) {
         nodeLat.clear(); nodeLon.clear(); nodeOsmId.clear(); nodeKey.clear(); nodeGrid.clear()
         edgeA.clear(); edgeB.clear(); edgeLen.clear(); edgeFlags.clear()
         edgeName.clear(); edgeIsUserPath.clear()
@@ -176,7 +180,7 @@ class PedestrianRouter(private val mapData: MapDataStore) {
         userPaths: List<UserCreatedPath> = emptyList(),
         savedLocations: Map<String, SavedLocation> = emptyMap(),
         marginM: Double = 300.0
-    ): Boolean {
+    ): Boolean = synchronized(lock) {
         clear()
         val marginLat = marginM / 111320.0
         val midLat = (startLat + endLat) / 2.0
@@ -340,7 +344,7 @@ class PedestrianRouter(private val mapData: MapDataStore) {
         walkingSpeedMps: Double = 1.35,
         accessibilityOnly: Boolean = false,
         maxSnapDistanceM: Double = 150.0
-    ): RouteResult {
+    ): RouteResult = synchronized(lock) {
         val straight = Geo.distanceMeters(startLat, startLon, endLat, endLon)
         if (straight < 0.2) {
             return RouteResult(emptyList(), 0.0, 0.0, emptyList(), error = RouteError.SAME_POINT,
