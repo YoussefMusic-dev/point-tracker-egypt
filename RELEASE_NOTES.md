@@ -4,6 +4,10 @@ An offline GPS point tracker for walking in Egypt. Point A is where you are, Poi
 
 ## What's new in 1.0.4
 
+- **The map has room to be a map.** On a small screen the map was a strip about eighty pixels tall. The chips now sit on one line, the coordinates on one line, the duplicate accuracy reading is gone from the Point A card, and the secondary actions (Precision, Compare, Freeze A) are behind one More control. The map roughly doubled in height without losing a single control.
+- **Nothing wraps off the screen.** The chips and the action buttons wrap onto another line instead of being cut at the edge, in English and in Arabic, with four-digit distances.
+- **Arabic is Arabic all the way down.** The snap notice, every reason a route can fail, the position warnings, the saved and deleted messages, the package download failures and the import and export results were English sentences produced below the screen. They are now written on the screen in the language the app is set to, with the number and unit placed correctly inside the Arabic sentence.
+- **The map stops fighting the walker.** Following your position now happens when a new fix arrives and stops the moment you drag the map; the Recenter button hands it back.
 - **The bottom tab labels stay on one line.** "Compounds" was breaking in half on narrow screens; every tab label is now a single line that fits its slot, checked at the smallest width the app supports.
 
 ## What's new in 1.0.3
