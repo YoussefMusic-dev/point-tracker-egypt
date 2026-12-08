@@ -333,7 +333,16 @@ fun OfflineMapView(
         val b = pointA?.bearingDeg
         if (b != null && b >= 0f) lastHeading = b
     }
-    val headingDeg = pointA?.bearingDeg?.takeIf { it >= 0f } ?: lastHeading
+    val realBearing = pointA?.bearingDeg
+    val headingDeg = com.pointtracker.egypt.location.LocationProbe.bearingDegOverride
+        ?: realBearing?.takeIf { it >= 0f }
+        ?: lastHeading
+    androidx.compose.runtime.LaunchedEffect(realBearing) {
+        android.util.Log.i(
+            "HEADING",
+            "real=${realBearing} override=${com.pointtracker.egypt.location.LocationProbe.bearingDegOverride} drawn=$headingDeg"
+        )
+    }
     val arabicOnScreen = LocalArabic.current
 
     val halfLat = (viewport.height * camera.metersPerPixel) / 2.0 / METERS_PER_DEG_LAT

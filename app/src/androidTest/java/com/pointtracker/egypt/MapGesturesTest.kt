@@ -269,11 +269,17 @@ class MapGesturesTest {
         dismissFirstRunOffer()
         Thread.sleep(1500)
 
-        // the emulator console will not supply a heading, so the app is told one
+        // the emulator console will not supply a heading, so the app is told one. Two headings a
+        // quarter turn apart, so the picture cannot be misread.
         com.pointtracker.egypt.location.LocationProbe.bearingDegOverride = 90f
         compose.waitForIdle()
         Thread.sleep(2500)
-        shot("arrow-east.png")
+        shot("arrow-90-east.png")
+
+        com.pointtracker.egypt.location.LocationProbe.bearingDegOverride = 180f
+        compose.waitForIdle()
+        Thread.sleep(2500)
+        shot("arrow-180-south.png")
 
         // a destination about 250 m north, so the route has to follow the streets between them
         compose.activity.runOnUiThread {
@@ -282,14 +288,12 @@ class MapGesturesTest {
         }
         compose.waitForIdle()
         val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
-        // wait for the route itself, not a fixed sleep: the picture must show it, not a "--"
-        var waited = 0
-        while (waited < 30000 && vm.route.value?.ok != true) {
+        // ask once, then give the worker time: re-queueing it in a loop crashed the process
+        Thread.sleep(14000)
+        if (vm.route.value?.ok != true) {
             compose.activity.runOnUiThread { vm.recalculateRoute() }
-            Thread.sleep(2000)
-            waited += 2000
+            Thread.sleep(10000)
         }
-        Thread.sleep(2500)
         shot("route-on-road.png")
 
         val r = vm.route.value
