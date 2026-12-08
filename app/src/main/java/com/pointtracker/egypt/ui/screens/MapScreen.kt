@@ -242,9 +242,14 @@ fun MapScreen(
                 mapData = mapData,
                 mapVersion = mapVersion,
                 camera = camera,
-                onCameraChange = {
-                    camera = it
+                onCameraChange = { next ->
+                    val was = camera
+                    camera = next
                     followed = false
+                    android.util.Log.i(
+                        "MAPCAMERA",
+                        "was=" + was.lat + "," + was.lon + " now=" + camera.lat + "," + camera.lon
+                    )
                 },
                 pointA = position,
                 pointB = pointB,
