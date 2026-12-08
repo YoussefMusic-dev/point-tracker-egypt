@@ -313,6 +313,23 @@ class MapGesturesTest {
         Thread.sleep(3000)
         shot("route-on-road-late.png")
 
+        // zoom out so the whole 378 m route is inside the short map area, not cut at its edge
+        compose.onNodeWithTag("map").performTouchInput {
+            pinch(
+                start0 = center + Offset(-80f, 0f),
+                end0 = center + Offset(-40f, 0f),
+                start1 = center + Offset(80f, 0f),
+                end1 = center + Offset(40f, 0f),
+                durationMillis = 400
+            )
+        }
+        compose.waitForIdle()
+        Thread.sleep(2500)
+        shot("route-fit.png")
+        FileOutputStream(File(outDir, "route-diag.txt"), true).use {
+            it.write(("FIT camera=" + camera() + "\n").toByteArray())
+        }
+
         val r = vm.route.value
         val line = "ROUTE ok=${r?.ok} distanceM=${r?.distanceM} points=${r?.points?.size} " +
             "error=${r?.error} detail=${r?.errorDetail} snapA=${r?.startSnapDistanceM} snapB=${r?.endSnapDistanceM}"
