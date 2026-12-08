@@ -2,6 +2,11 @@ package com.pointtracker.egypt.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -395,29 +400,43 @@ fun OfflineMapView(
                         camera.metersPerPixel.toString()
                 }
                 .background(if (colors.background.luminance() > 0.5f) Color(0xFFF3F1EC) else Color(0xFF14181C))
+                // One handler for drag, pinch and tap. Two separate handlers fought over the same
+                // gesture: the tap detector took the finger, so a one-finger drag never reached the
+                // map while a two-finger pinch still did.
                 .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        val cam = liveCamera
-                        val cosLat = cos(Math.toRadians(cam.lat)).coerceAtLeast(0.15)
-                        val dLat = (pan.y * cam.metersPerPixel) / METERS_PER_DEG_LAT
-                        val dLon = (pan.x * cam.metersPerPixel) / (METERS_PER_DEG_LAT * cosLat)
-                        val zoomed = cam.zoomed(zoom.toDouble())
-                        onCameraChange(zoomed.withCenter(cam.lat + dLat, cam.lon - dLon))
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { offset ->
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val startedAt = down.uptimeMillis
+                        var endedAt = startedAt
+                        var moved = false
+                        var last = down.position
+                        do {
+                            val event = awaitPointerEvent()
+                            endedAt = event.changes.firstOrNull()?.uptimeMillis ?: endedAt
+                            val zoom = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            if (zoom != 1f || pan != Offset.Zero) {
+                                moved = true
+                                val cam = liveCamera
+                                val cosLat = cos(Math.toRadians(cam.lat)).coerceAtLeast(0.15)
+                                val dLat = (pan.y * cam.metersPerPixel) / METERS_PER_DEG_LAT
+                                val dLon = (pan.x * cam.metersPerPixel) / (METERS_PER_DEG_LAT * cosLat)
+                                onCameraChange(
+                                    cam.zoomed(zoom.toDouble()).withCenter(cam.lat + dLat, cam.lon - dLon)
+                                )
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                            last = event.changes.firstOrNull { it.id == down.id }?.position ?: last
+                        } while (event.changes.any { it.pressed })
+                        if (!moved) {
                             val cam = liveCamera
-                            val geo = screenToGeo(offset.x, offset.y, cam, Size(size.width.toFloat(), size.height.toFloat()))
-                            onTap?.invoke(geo.first, geo.second)
-                        },
-                        onLongPress = { offset ->
-                            val cam = liveCamera
-                            val geo = screenToGeo(offset.x, offset.y, cam, Size(size.width.toFloat(), size.height.toFloat()))
-                            onLongPress?.invoke(geo.first, geo.second)
+                            val geo = screenToGeo(
+                                last.x, last.y, cam, Size(size.width.toFloat(), size.height.toFloat())
+                            )
+                            if (endedAt - startedAt >= 500L) onLongPress?.invoke(geo.first, geo.second)
+                            else onTap?.invoke(geo.first, geo.second)
                         }
-                    )
+                    }
                 }
         ) {
             viewport = Size(size.width, size.height)
