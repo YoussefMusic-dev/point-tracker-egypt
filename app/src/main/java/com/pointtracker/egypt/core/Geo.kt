@@ -171,7 +171,9 @@ object Geo {
     fun formatCoord(value: Double): String = String.format(Locale.US, "%.7f", value)
 
     fun formatLatLon(lat: Double, lon: Double): String =
-        iso(String.format(Locale.US, "%.7f, %.7f", lat, lon))
+        // Five decimals is about a metre, which is finer than the fix itself and short enough
+        // to sit on one line in the Arabic header.
+        iso(String.format(Locale.US, "%.5f, %.5f", lat, lon))
 
     fun formatAccuracy(meters: Float?): String =
         if (meters == null || meters <= 0f) "--" else iso(String.format(Locale.US, "±%.1f m", meters))
