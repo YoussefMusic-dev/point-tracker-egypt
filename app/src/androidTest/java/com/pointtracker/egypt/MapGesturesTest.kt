@@ -316,10 +316,10 @@ class MapGesturesTest {
         // zoom out so the whole 378 m route is inside the short map area, not cut at its edge
         compose.onNodeWithTag("map").performTouchInput {
             pinch(
-                start0 = center + Offset(-80f, 0f),
-                end0 = center + Offset(-40f, 0f),
-                start1 = center + Offset(80f, 0f),
-                end1 = center + Offset(40f, 0f),
+                start0 = center + Offset(-40f, 0f),
+                end0 = center + Offset(-90f, 0f),
+                start1 = center + Offset(40f, 0f),
+                end1 = center + Offset(90f, 0f),
                 durationMillis = 400
             )
         }
