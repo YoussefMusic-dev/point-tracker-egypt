@@ -24,7 +24,7 @@ adb shell wm size || true
 adb shell wm density || true
 sleep 3
 
-adb emu geo fix 31.2357 30.0444 || true
+adb emu geo fix 31.2357 30.0444 30 8 1.4 45 || true
 sleep 2
 
 adb shell am instrument -w -e class "$PKG".ArabicLayoutTest \

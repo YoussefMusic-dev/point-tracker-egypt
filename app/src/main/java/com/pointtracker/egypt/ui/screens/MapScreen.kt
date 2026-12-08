@@ -477,12 +477,7 @@ private fun NavigationPanel(
             KeyValueRow(tr("Walked", "المشي"), distanceText(navState.walkedM))
             KeyValueRow(
                 tr("Arrival in", "الوصول بعد"),
-                when {
-                    navState.etaSeconds > 0 -> Geo.formatDuration(navState.etaSeconds)
-                    navState.averageSpeedMps > 0.3 || navState.currentSpeedMps > 0.3 ->
-                        tr("under a minute", "أقل من دقيقة")
-                    else -> tr("standing still, no estimate yet", "متوقف الآن، لا يوجد تقدير بعد")
-                }
+                if (navState.etaSeconds > 0) Geo.formatDuration(navState.etaSeconds) else "--"
             )
             KeyValueRow(
                 tr("Speed", "السرعة"),

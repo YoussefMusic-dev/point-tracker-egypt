@@ -64,6 +64,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.floor
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.unit.sp
+import com.pointtracker.egypt.core.Geo
+import com.pointtracker.egypt.ui.LocalArabic
+import com.pointtracker.egypt.ui.localizeUnits
+import kotlin.math.atan2
 
 data class MapCamera(
     val lat: Double,
@@ -307,6 +313,16 @@ fun OfflineMapView(
     modifier: Modifier = Modifier
 ) {
     var viewport by remember { mutableStateOf(Size(1000f, 1600f)) }
+
+    // The last heading the phone gave us: standing still reports no bearing, and the arrow must
+    // not vanish while he reads it.
+    var lastHeading by remember { mutableStateOf<Float?>(null) }
+    SideEffect {
+        val b = pointA?.bearingDeg
+        if (b != null && b >= 0f) lastHeading = b
+    }
+    val headingDeg = pointA?.bearingDeg?.takeIf { it >= 0f } ?: lastHeading
+    val arabicOnScreen = LocalArabic.current
 
     val halfLat = (viewport.height * camera.metersPerPixel) / 2.0 / METERS_PER_DEG_LAT
     val cosAtCamera = cos(Math.toRadians(camera.lat)).coerceAtLeast(0.15)
@@ -621,6 +637,50 @@ fun OfflineMapView(
                 drawCircle(color = Color.White, radius = 12f, center = p)
                 drawCircle(color = PointBlue, radius = 8f, center = p)
                 drawCircle(color = Color.White, radius = 3f, center = p)
+
+                // The blue heading triangle the online build draws: at his position turned to the
+                // way he faces, or pinned to the map edge pointing at him with the distance to it
+                // when his position is off the visible map.
+                val heading = headingDeg
+                if (heading != null) {
+                    val inside = p.x > 0f && p.y > 0f && p.x < size.width && p.y < size.height
+                    val edge = if (inside) p else Offset(
+                        p.x.coerceIn(24f, size.width - 24f),
+                        p.y.coerceIn(24f, size.height - 24f)
+                    )
+                    val angle = if (inside) heading else Math.toDegrees(
+                        atan2((p.x - edge.x).toDouble(), (edge.y - p.y).toDouble())
+                    ).toFloat()
+                    rotate(degrees = angle, pivot = edge) {
+                        val tri = Path().apply {
+                            moveTo(edge.x, edge.y - 27f)
+                            lineTo(edge.x - 11f, edge.y + 5f)
+                            lineTo(edge.x + 11f, edge.y + 5f)
+                            close()
+                        }
+                        drawPath(tri, color = Color.White, style = Stroke(width = 4f))
+                        drawPath(tri, color = PointBlue)
+                    }
+                    if (!inside) {
+                        val metres = Geo.distanceMeters(camera.lat, camera.lon, a.lat, a.lon)
+                        val label = localizeUnits(Geo.formatDistance(metres), arabicOnScreen)
+                            .replace("\u2066", "").replace("\u2069", "")
+                        val paint = android.graphics.Paint().apply {
+                            color = android.graphics.Color.rgb(21, 101, 192)
+                            textSize = 12.sp.toPx()
+                            isAntiAlias = true
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        }
+                        val halo = android.graphics.Paint(paint).apply {
+                            color = android.graphics.Color.argb(200, 250, 249, 245)
+                            style = android.graphics.Paint.Style.STROKE
+                            strokeWidth = 3.dp.toPx()
+                        }
+                        val c = drawContext.canvas.nativeCanvas
+                        c.drawText(label, edge.x + 15f, edge.y + 6f, halo)
+                        c.drawText(label, edge.x + 15f, edge.y + 6f, paint)
+                    }
+                }
             }
 
             // the pair itself, so A and B are never both on the map with nothing joining them
