@@ -156,8 +156,14 @@ class MapGesturesTest {
             vm.setPointBFromTap(30.0554, 31.2405)
         }
         compose.waitForIdle()
-        // the route is computed on a worker: give it time so the amber snap notice can appear
-        Thread.sleep(7000)
+        // the route needs an accepted fix and a worker: ask again once both are there, so the amber
+        // snap notice can appear in the picture
+        Thread.sleep(4000)
+        compose.activity.runOnUiThread {
+            val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
+            vm.recalculateRoute()
+        }
+        Thread.sleep(4000)
         shot("arabic-01-map.png")
         dragAcrossMap(0.45f)
         compose.waitForIdle()
