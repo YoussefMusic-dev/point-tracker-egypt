@@ -59,6 +59,15 @@ enum class RouteError {
  */
 class PedestrianRouter(private val mapData: MapDataStore) {
 
+    companion object {
+        /**
+         * How close the street end of a compound connection has to come to a walkable street before
+         * the app treats the two as joined. Further away the connection is kept and shown, but the
+         * app says it does not reach the street instead of inventing a link to it.
+         */
+        const val CONNECTOR_SNAP_M = 12.0
+    }
+
     // prepare() and route() share the node and edge arrays, and the view model can start a second
     // route before the first has finished, so they are serialised on one lock.
     private val lock = Any()
@@ -180,8 +189,7 @@ class PedestrianRouter(private val mapData: MapDataStore) {
         userPaths: List<UserCreatedPath> = emptyList(),
         savedLocations: Map<String, SavedLocation> = emptyMap(),
         marginM: Double = 300.0
-    ): Boolean = synchronized(lock) {
-        clear()
+    ): Boolean {
         val marginLat = marginM / 111320.0
         val midLat = (startLat + endLat) / 2.0
         val marginLon = marginM / (111320.0 * abs(cos(Math.toRadians(midLat))).coerceAtLeast(0.2))
@@ -190,8 +198,23 @@ class PedestrianRouter(private val mapData: MapDataStore) {
         val minLon = minOf(startLon, endLon) - marginLon
         val maxLon = maxOf(startLon, endLon) + marginLon
         val tiles: List<MapTile> = mapData.tilesIn(minLat, minLon, maxLat, maxLon, limit = 2500)
-        if (tiles.isEmpty()) return false
+        return prepareWithTiles(tiles, userPaths, savedLocations)
+    }
 
+    /**
+     * The same preparation, from tiles that are already in hand. This is what the on-device and JVM
+     * checks drive, and it is the same code path a real route takes.
+     *
+     * A compound the user has drawn is a pedestrian network in its own right: when no installed
+     * package covers the area, the compound's own paths are still loaded and routed over, and the
+     * route only refuses when there is neither a package nor a path.
+     */
+    fun prepareWithTiles(
+        tiles: List<MapTile>,
+        userPaths: List<UserCreatedPath> = emptyList(),
+        savedLocations: Map<String, SavedLocation> = emptyMap()
+    ): Boolean = synchronized(lock) {
+        clear()
         for (tile in tiles) {
             val localToGlobal = IntArray(tile.nodes.size)
             for (i in tile.nodes.indices) {
@@ -209,8 +232,8 @@ class PedestrianRouter(private val mapData: MapDataStore) {
         rebuildAdjacency()
         addUserPaths(userPaths, savedLocations)
         rebuildAdjacency()
-        prepared = true
-        return true
+        prepared = tiles.isNotEmpty() || userPaths.isNotEmpty()
+        return prepared
     }
 
     private fun syntheticKey(locationId: String?, lat: Double, lon: Double): Long {
@@ -222,16 +245,10 @@ class PedestrianRouter(private val mapData: MapDataStore) {
 
     private fun addUserPaths(paths: List<UserCreatedPath>, saved: Map<String, SavedLocation>) {
         for (path in paths) {
-            var a = nodeKey[syntheticKey(path.fromLocationId, path.fromLat, path.fromLon)]
-                ?: addNode(syntheticKey(path.fromLocationId, path.fromLat, path.fromLon), path.fromLat, path.fromLon)
-            var b = nodeKey[syntheticKey(path.toLocationId, path.toLat, path.toLon)]
-                ?: addNode(syntheticKey(path.toLocationId, path.toLat, path.toLon), path.toLat, path.toLon)
-            if (path.isStreetConnector) {
-                // A connector the user drew is allowed to join the street network. Its end snaps to
-                // the nearest walkable node, and only within a short, stated radius.
-                a = nearestWalkableNode(path.fromLat, path.fromLon, 40.0) ?: a
-                b = nearestWalkableNode(path.toLat, path.toLon, 40.0) ?: b
-            }
+            val aKey = syntheticKey(path.fromLocationId, path.fromLat, path.fromLon)
+            val bKey = syntheticKey(path.toLocationId, path.toLat, path.toLon)
+            val a = nodeKey[aKey] ?: addNode(aKey, path.fromLat, path.fromLon)
+            val b = nodeKey[bKey] ?: addNode(bKey, path.toLat, path.toLon)
             val length = path.manualLengthM
                 ?: Geo.distanceMeters(path.fromLat, path.fromLon, path.toLat, path.toLon)
             var flags = TileFormat.FLAG_FOOT
@@ -241,7 +258,30 @@ class PedestrianRouter(private val mapData: MapDataStore) {
             val label = path.name.ifBlank { null }
             addEdge(a, b, length, flags, label, true)
             if (path.bidirectional) addEdge(b, a, length, flags, label, true)
+            if (path.isStreetConnector) {
+                // A connection the user drew is allowed to join the street network, but only at the
+                // end that actually reaches a street, and only within a short, stated radius. The
+                // compound end keeps its own identity, so the compound stays joined where it was
+                // drawn instead of being moved onto the nearest street node.
+                attachToStreet(a, path.fromLat, path.fromLon, label)
+                attachToStreet(b, path.toLat, path.toLon, label)
+            }
         }
+    }
+
+    /**
+     * Joins one end of a compound connection to the walkable street it reaches: a short edge of the
+     * real ground distance, from the compound point to the nearest point on a walkable street. An
+     * end that is further than [CONNECTOR_SNAP_M] from any street is left unjoined, and the screen
+     * says so rather than pretending the compound is connected.
+     */
+    private fun attachToStreet(node: Int, lat: Double, lon: Double, label: String?) {
+        if (nodeOsmId[node] >= 0) return
+        val hit = snap(lat, lon, CONNECTOR_SNAP_M, streetOnly = true) ?: return
+        if (hit.node == node) return
+        val gap = hit.distanceM.coerceAtLeast(0.5)
+        addEdge(node, hit.node, gap, TileFormat.FLAG_FOOT, label, true)
+        addEdge(hit.node, node, gap, TileFormat.FLAG_FOOT, label, true)
     }
 
     private fun nearestWalkableNode(lat: Double, lon: Double, maxDistM: Double): Int? {
@@ -266,8 +306,12 @@ class PedestrianRouter(private val mapData: MapDataStore) {
 
     private data class SnapResult(val node: Int, val distanceM: Double)
 
-    /** Finds the closest walkable point, snapping either to a node or onto an edge, splitting the edge. */
-    private fun snap(lat: Double, lon: Double, maxDistM: Double): SnapResult? {
+    /**
+     * Finds the closest walkable point, snapping either to a node or onto an edge, splitting the edge.
+     * With [streetOnly] the compound's own paths are ignored, so a connection is measured against the
+     * street network and not against the path it belongs to.
+     */
+    private fun snap(lat: Double, lon: Double, maxDistM: Double, streetOnly: Boolean = false): SnapResult? {
         ensureBuilt()
         var bestNode = -1
         var bestNodeDist = maxDistM
@@ -282,6 +326,7 @@ class PedestrianRouter(private val mapData: MapDataStore) {
         for (dy in -2..2) for (dx in -2..2) {
             val list = nodeGrid[(cy + dy shl 32) xor ((cx + dx) and 0xFFFFFFFFL)] ?: continue
             for (idx in list) {
+                if (streetOnly && nodeOsmId[idx] < 0) continue
                 val d = Geo.distanceMeters(lat, lon, nodeLat[idx], nodeLon[idx])
                 if (d < bestNodeDist) {
                     bestNodeDist = d
@@ -298,7 +343,9 @@ class PedestrianRouter(private val mapData: MapDataStore) {
             }
         }
         for (e in edgeCandidates) {
-            if (edgeFlags[e] and TileFormat.FLAG_FOOT == 0 && !edgeIsUserPath[e]) continue
+            if (streetOnly) {
+                if (edgeIsUserPath[e]) continue
+            } else if (edgeFlags[e] and TileFormat.FLAG_FOOT == 0 && !edgeIsUserPath[e]) continue
             val a = edgeA[e]
             val b = edgeB[e]
             val proj = Geo.projectOnSegment(lat, lon, nodeLat[a], nodeLon[a], nodeLat[b], nodeLon[b])

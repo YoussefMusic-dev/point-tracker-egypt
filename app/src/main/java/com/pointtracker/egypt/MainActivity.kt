@@ -148,6 +148,7 @@ private fun AppRoot(vm: AppViewModel) {
     val message by vm.message.collectAsState()
     val precision by vm.precision.collectAsState()
     val mapVersion by vm.mapVersion.collectAsState()
+    val compoundPathStatus by vm.compoundPathStatus.collectAsState()
 
     var tab by rememberSaveable { mutableStateOf(TAB_MAP) }
     var screen by rememberSaveable { mutableStateOf(SCREEN_NONE) }
@@ -166,6 +167,9 @@ private fun AppRoot(vm: AppViewModel) {
     LaunchedEffect(routes) {
         segmentsByRoute = routes.associate { it.id to app.repository.routes.segments(it.id) }
     }
+    // every time the compound network or the installed map data changes, check each street
+    // connection against the tiles again, so the sentence on the screen matches the map
+    LaunchedEffect(allPaths, mapVersion) { vm.refreshCompoundPathStatus(allPaths) }
 
     val editPhotos by produceState(initialValue = emptyList<LocationPhoto>(), editingPlaceId) {
         val id = editingPlaceId
@@ -631,6 +635,7 @@ private fun AppRoot(vm: AppViewModel) {
                         paths = allPaths,
                         mapData = vm.mapData,
                         position = locationState.displayed,
+                        statuses = compoundPathStatus,
                         onCreateCompound = { name: String ->
                             val position = locationState.displayed
                             scope.launch {
@@ -642,12 +647,7 @@ private fun AppRoot(vm: AppViewModel) {
                                 vm.setMessage(trStatic(isArabic, "Created compound ${compound.name}", "تم إنشاء المجمع ${compound.name}"))
                             }
                         },
-                        onDeleteCompound = { compound: Compound ->
-                            scope.launch {
-                                app.repository.compounds.deleteById(compound.id)
-                                vm.setMessage(trStatic(isArabic, "Deleted compound ${compound.name}", "تم حذف المجمع ${compound.name}"))
-                            }
-                        },
+                        onDeleteCompound = { compound: Compound -> vm.deleteCompound(compound) },
                         onAddPlaceInCompound = { compound: Compound -> openNewPlace(compound.id) },
                         onAddPath = { path -> vm.addPath(path) },
                         onDeletePath = { id -> vm.deletePath(id) }

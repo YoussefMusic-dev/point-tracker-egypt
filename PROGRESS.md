@@ -188,3 +188,29 @@ Fix:
 - versionCode 4 / versionName 1.0.3; perf test MapOpenPerformanceTest + .github/scripts/perf-e2e.sh + perf-e2e job.
 Measured on the fixed build (emulator, real downloads): reload on main 23-51 ms, worst main delay 0 ms, pan 120 ms.
 Still open: the perf test's tiles-on-screen counter (harness), now wired to the drawing path; awaiting a green run to tag v1.0.3.
+
+## 14:49 EET Dec 8 — compound network: connections that actually join, and sentences instead of silence
+New builder agent on this app (the previous one expired at 15:37).
+
+- `PedestrianRouter.prepareWithTiles(tiles, paths, saved)`: the same preparation as `prepare`, from tiles
+  already in hand, so the compound network can be routed and tested without a package and without a device.
+  A compound with paths is now routable with no map package at all; `NO_MAP_DATA` only when there is neither.
+- Street connections: the old code snapped BOTH ends of a connection onto the nearest street node, so a
+  compound whose corner happened to sit within 40 m of a street lost its compound end and stayed an island,
+  while the path still said "street connection". Now each end is joined where it actually reaches a street:
+  a short edge of the real ground distance from the compound point to the nearest point on a walkable
+  street (node or mid-edge), only within `CONNECTOR_SNAP_M` = 12 m. The compound end keeps its identity.
+- `data/routing/CompoundNetworkCheck.kt`: per-connection status from the installed tiles — joined with the
+  gap, or not joined with the distance to the nearest walkable street, or no map covering the spot.
+- Compounds screen: each connection row says whether it is joined and how far the street is; tapping any
+  path opens its details with the same plain sentence; a banner states when the whole compound is not
+  joined. No warning styling.
+- Deleting a saved place now deletes the compound paths that started or ended there and says how many
+  ("Deleted Corner 2, and the 1 compound path(s) that started or ended there"). Deleting a compound now
+  actually deletes its paths (the dialog promised it; the code did not).
+- `CompoundRouterTest` (JVM, no device): a 200 m block, two interior points 40 m apart. Street-only route
+  goes round (>250 m), with the compound path it is the drawn 40 m, a street connection makes the compound
+  reachable from the street and is reported joined with its gap, a connection that stops 40 m short is
+  reported not joined and the router keeps the compound an island.
+Next: device run of the whole flow on the emulator with the real Cairo package (create compound, add the
+corners, add the paths, add the street connection, before/after route pictures, and the two sentences).

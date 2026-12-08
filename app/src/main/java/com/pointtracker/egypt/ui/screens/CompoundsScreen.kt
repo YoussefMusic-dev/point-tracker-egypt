@@ -1,5 +1,6 @@
 package com.pointtracker.egypt.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +47,7 @@ import com.pointtracker.egypt.data.db.Compound
 import com.pointtracker.egypt.data.db.SavedLocation
 import com.pointtracker.egypt.data.db.UserCreatedPath
 import com.pointtracker.egypt.data.map.MapDataStore
+import com.pointtracker.egypt.data.routing.CompoundPathStatus
 import com.pointtracker.egypt.location.LivePosition
 import com.pointtracker.egypt.ui.components.ConfirmDialog
 import com.pointtracker.egypt.ui.components.EmptyState
@@ -59,6 +61,7 @@ import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointPurple
 import com.pointtracker.egypt.ui.theme.PointRed
 import com.pointtracker.egypt.ui.distanceText
+import com.pointtracker.egypt.ui.ltr
 import com.pointtracker.egypt.ui.tr
 import java.util.UUID
 
@@ -70,6 +73,7 @@ fun CompoundsScreen(
     paths: List<UserCreatedPath>,
     mapData: MapDataStore,
     position: LivePosition?,
+    statuses: Map<String, CompoundPathStatus>,
     onCreateCompound: (String) -> Unit,
     onDeleteCompound: (Compound) -> Unit,
     onAddPlaceInCompound: (Compound) -> Unit,
@@ -81,6 +85,7 @@ fun CompoundsScreen(
     var showAddPath by remember { mutableStateOf(false) }
     var pendingDeleteCompound by remember { mutableStateOf<Compound?>(null) }
     var pendingDeletePath by remember { mutableStateOf<UserCreatedPath?>(null) }
+    var detailPath by remember { mutableStateOf<UserCreatedPath?>(null) }
 
     if (open == null) {
         Scaffold(
@@ -198,37 +203,61 @@ fun CompoundsScreen(
                         ),
                         color = PointPurple
                     )
+                    if (compoundPaths.isNotEmpty() &&
+                        compoundPaths.none { statuses[it.id]?.joined == true }
+                    ) {
+                        Spacer(Modifier.height(8.dp))
+                        InfoBanner(
+                            tr(
+                                "This compound is not joined to the street network yet, so a walk between here and the street goes around it. Draw a path from a compound point to a point on the street and switch on \"Connection to the street network\".",
+                                "هذا المجمع غير موصول بشبكة الشوارع بعد، لذلك المشي بينه وبين الشارع يدور حوله. ارسم مساراً من نقطة في المجمع إلى نقطة على الشارع وشغّل \"وصلة بشبكة الشوارع\"."
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     compoundPaths.forEach { path ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { detailPath = path }
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    (path.name.ifBlank { tr("Path", "مسار") }) +
-                                        " · " + distanceText(
-                                            path.manualLengthM
-                                                ?: Geo.distanceMeters(path.fromLat, path.fromLon, path.toLat, path.toLon)
-                                        ),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                val flags = buildList {
-                                    if (path.bidirectional) add(tr("two-way", "اتجاهين")) else add(tr("one-way", "اتجاه واحد"))
-                                    if (path.stairs) add(tr("stairs", "سلالم"))
-                                    if (path.accessible) add(tr("accessible", "مناسب للكراسي المتحركة"))
-                                    if (path.restricted) add(tr("restricted", "مقيّد"))
-                                    if (path.isStreetConnector) add(tr("street connection", "وصلة بالشارع"))
-                                }.joinToString(" · ")
-                                Text(flags, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            IconButton(onClick = { pendingDeletePath = path }) {
-                                Icon(Icons.Filled.Delete, contentDescription = tr("Delete", "حذف"), tint = PointRed)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        (path.name.ifBlank { tr("Path", "مسار") }) +
+                                            " · " + distanceText(
+                                                path.manualLengthM
+                                                    ?: Geo.distanceMeters(path.fromLat, path.fromLon, path.toLat, path.toLon)
+                                            ),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    val flags = buildList {
+                                        if (path.bidirectional) add(tr("two-way", "اتجاهين")) else add(tr("one-way", "اتجاه واحد"))
+                                        if (path.stairs) add(tr("stairs", "سلالم"))
+                                        if (path.accessible) add(tr("accessible", "مناسب للكراسي المتحركة"))
+                                        if (path.restricted) add(tr("restricted", "مقيّد"))
+                                        if (path.isStreetConnector) add(tr("street connection", "وصلة بالشوارع"))
+                                    }.joinToString(" · ")
+                                    Text(flags, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (path.isStreetConnector) {
+                                        Text(
+                                            connectionLine(statuses[path.id]),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (statuses[path.id]?.joined == true) PointPurple else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { pendingDeletePath = path }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = tr("Delete", "حذف"), tint = PointRed)
+                                }
                             }
                         }
-                    }
-                }
+                    }                }
             }
         }
 
@@ -269,6 +298,43 @@ fun CompoundsScreen(
                 pendingDeleteCompound = null
             },
             onDismiss = { pendingDeleteCompound = null }
+        )
+    }
+
+    detailPath?.let { path ->
+        val status = statuses[path.id]
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { detailPath = null },
+            title = { Text(path.name.ifBlank { tr("Compound path", "مسار في المجمع") }) },
+            text = {
+                Column {
+                    KeyValueRow(tr("Length", "الطول"), distanceText(
+                        path.manualLengthM
+                            ?: Geo.distanceMeters(path.fromLat, path.fromLon, path.toLat, path.toLon)
+                    ))
+                    KeyValueRow(
+                        tr("Direction", "الاتجاه"),
+                        if (path.bidirectional) tr("Both ways", "في الاتجاهين") else tr("One way", "اتجاه واحد")
+                    )
+                    if (path.stairs) KeyValueRow(tr("Stairs", "سلالم"), tr("Yes", "نعم"))
+                    if (path.restricted) KeyValueRow(tr("Restricted access", "دخول مقيّد"), tr("Yes", "نعم"))
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (path.isStreetConnector) {
+                            connectionLine(status)
+                        } else {
+                            tr(
+                                "This path stays inside the compound. It does not reach a street by itself.",
+                                "هذا المسار داخل المجمع فقط، ولا يصل إلى الشارع بنفسه."
+                            )
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { detailPath = null }) { Text(tr("Close", "إغلاق")) }
+            }
         )
     }
 
@@ -394,5 +460,40 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** One plain sentence about a compound connection and the street network, in the language on screen. */
+@Composable
+private fun connectionLine(status: CompoundPathStatus?): String {
+    if (status == null) {
+        return tr("Checking this connection against the map data", "جارٍ فحص هذا المسار مقابل بيانات الخريطة")
+    }
+    if (status.noMapData) {
+        return tr(
+            "No offline street map covers this spot, so this connection cannot be checked against a street network.",
+            "لا توجد خريطة شوارع بدون إنترنت تغطي هذا المكان، لذلك لا يمكن فحص هذا المسار مقابل شبكة الشوارع."
+        )
+    }
+    val street = status.streetName?.takeIf { it.isNotBlank() }
+    return if (status.joined) {
+        val gap = ltr("${(status.gapM ?: 0.0).toInt()}")
+        if (street != null) {
+            tr(
+                "Joined to the street network at $street, $gap m from the compound point.",
+                "موصول بشبكة الشوارع عند $street، على بُعد $gap م من نقطة المجمع."
+            )
+        } else {
+            tr(
+                "Joined to the street network, $gap m from the compound point.",
+                "موصول بشبكة الشوارع، على بُعد $gap م من نقطة المجمع."
+            )
+        }
+    } else {
+        val nearest = ltr("${(status.nearestStreetM ?: 0.0).toInt()}")
+        tr(
+            "Not joined to the street network: the nearest walkable street is $nearest m away. A walk between this compound and the street will go around it until a connection reaches a street.",
+            "غير موصول بشبكة الشوارع: أقرب شارع للمشي على بُعد $nearest م. المشي بين هذا المجمع والشارع سيدور حوله حتى يصل مسار إلى شارع."
+        )
     }
 }

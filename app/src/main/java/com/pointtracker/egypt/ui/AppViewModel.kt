@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.pointtracker.egypt.PointTrackerApp
 import com.pointtracker.egypt.core.Geo
 import com.pointtracker.egypt.core.SeparationConfidence
+import com.pointtracker.egypt.data.db.Compound
 import com.pointtracker.egypt.data.db.GpsHistory
 import com.pointtracker.egypt.data.db.OfflineMapPackage
 import com.pointtracker.egypt.data.db.SavedLocation
@@ -16,6 +17,8 @@ import com.pointtracker.egypt.data.map.MapPackageException
 import com.pointtracker.egypt.data.map.PackageProblem
 import com.pointtracker.egypt.data.map.DownloadProgress
 import com.pointtracker.egypt.data.repo.LocationWithDistance
+import com.pointtracker.egypt.data.routing.CompoundNetworkCheck
+import com.pointtracker.egypt.data.routing.CompoundPathStatus
 import com.pointtracker.egypt.data.routing.RouteResult
 import com.pointtracker.egypt.location.LocationState
 import com.pointtracker.egypt.nav.NavigationDestination
@@ -98,6 +101,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _route = MutableStateFlow<RouteResult?>(null)
     val route: StateFlow<RouteResult?> = _route.asStateFlow()
+
+    private val _compoundPathStatus = MutableStateFlow<Map<String, CompoundPathStatus>>(emptyMap())
+
+    /** Whether each compound street connection reaches a walkable street, and how far the nearest one is. */
+    val compoundPathStatus: StateFlow<Map<String, CompoundPathStatus>> = _compoundPathStatus.asStateFlow()
 
     private val _routing = MutableStateFlow(false)
     val routing: StateFlow<Boolean> = _routing.asStateFlow()
@@ -502,10 +510,54 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deletePlace(item: SavedLocation, onDone: () -> Unit = {}) {
         viewModelScope.launch {
-            repo.deleteLocation(item.id)
+            val pathsRemoved = repo.deleteLocation(item.id)
             if (_pointB.value?.locationId == item.id) clearPointB()
-            _message.value = say("Deleted ${item.name}", "تم حذف ${item.name}")
+            _message.value = if (pathsRemoved == 0)
+                say("Deleted ${item.name}", "تم حذف ${item.name}")
+            else
+                say(
+                    "Deleted ${item.name}, and the $pathsRemoved compound path(s) that started or ended there",
+                    "تم حذف ${item.name}، ومعها ${ltr("$pathsRemoved")} مسار في المجمع كان يبدأ أو ينتهي هناك"
+                )
             onDone()
+        }
+    }
+
+    fun deleteCompound(item: Compound, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            val pathsRemoved = repo.deleteCompound(item.id)
+            _message.value = if (pathsRemoved == 0)
+                say("Deleted compound ${item.name}", "تم حذف المجمع ${item.name}")
+            else
+                say(
+                    "Deleted compound ${item.name} and its $pathsRemoved path(s). Its saved points stay in Saved Places.",
+                    "تم حذف المجمع ${item.name} و${ltr("$pathsRemoved")} مسار. تبقى نقاطه في الأماكن المحفوظة."
+                )
+            onDone()
+        }
+    }
+
+    /**
+     * Checks every street connection in the compound network against the installed tiles, so the
+     * compound screen can say whether it reaches a street and how far the nearest one is.
+     */
+    fun refreshCompoundPathStatus(paths: List<UserCreatedPath>) {
+        val connectors = paths.filter { it.isStreetConnector }
+        if (connectors.isEmpty()) {
+            _compoundPathStatus.value = emptyMap()
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                val pad = 0.0015
+                val minLat = connectors.minOf { minOf(it.fromLat, it.toLat) } - pad
+                val maxLat = connectors.maxOf { maxOf(it.fromLat, it.toLat) } + pad
+                val minLon = connectors.minOf { minOf(it.fromLon, it.toLon) } - pad
+                val maxLon = connectors.maxOf { maxOf(it.fromLon, it.toLon) } + pad
+                val tiles = mapData.tilesIn(minLat, minLon, maxLat, maxLon, limit = 16)
+                CompoundNetworkCheck.statuses(tiles, connectors)
+            }
+            _compoundPathStatus.value = result
         }
     }
 

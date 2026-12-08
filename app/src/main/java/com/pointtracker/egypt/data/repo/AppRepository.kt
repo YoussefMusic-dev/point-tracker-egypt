@@ -109,13 +109,29 @@ class AppRepository(private val db: AppDatabase, private val context: Context) {
         return item
     }
 
-    suspend fun deleteLocation(id: String) {
+    /**
+     * Deletes a saved place, and the compound paths that started or ended at it. A path whose point
+     * is gone would otherwise keep routing through coordinates the user can no longer see, so it goes
+     * with the place and the count comes back so the app can say what it removed.
+     */
+    suspend fun deleteLocation(id: String): Int {
+        val usedBy = paths.byLocation(id)
+        usedBy.forEach { paths.deleteById(it.id) }
         val photosFor = photos.forLocation(id)
         photosFor.forEach { photo ->
             runCatching { java.io.File(photo.filePath).delete() }
             photos.deleteById(photo.id)
         }
         locations.deleteById(id)
+        return usedBy.size
+    }
+
+    /** Deletes a compound and the paths that belong to it, leaving its saved points in Saved Places. */
+    suspend fun deleteCompound(id: String): Int {
+        val own = paths.byCompound(id)
+        own.forEach { paths.deleteById(it.id) }
+        compounds.deleteById(id)
+        return own.size
     }
 
     /** Nearest saved places to a coordinate, closest first. Never hides a point. */

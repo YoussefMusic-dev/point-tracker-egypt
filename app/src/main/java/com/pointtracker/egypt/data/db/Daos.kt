@@ -145,6 +145,10 @@ interface UserPathDao {
     @Query("SELECT * FROM user_created_paths WHERE compoundId = :compoundId")
     suspend fun byCompound(compoundId: String): List<UserCreatedPath>
 
+    /** Paths that start or end at one saved place, so deleting the place can say what it took with it. */
+    @Query("SELECT * FROM user_created_paths WHERE fromLocationId = :locationId OR toLocationId = :locationId")
+    suspend fun byLocation(locationId: String): List<UserCreatedPath>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: UserCreatedPath)
 
