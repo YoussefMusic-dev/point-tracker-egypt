@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,7 @@ import com.pointtracker.egypt.location.LivePosition
 import com.pointtracker.egypt.location.LocationNotice
 import com.pointtracker.egypt.nav.NavigationDestination
 import com.pointtracker.egypt.nav.NavigationState
+import com.pointtracker.egypt.ui.components.CameraProbe
 import com.pointtracker.egypt.ui.components.ConfirmDialog
 import com.pointtracker.egypt.ui.components.InfoBanner
 import com.pointtracker.egypt.ui.components.KeyValueRow
@@ -110,6 +112,8 @@ fun MapScreen(
             )
         )
     }
+    // publish the camera for the on-device checks: the semantics readout lagged behind it
+    SideEffect { CameraProbe.camera = camera }
     var followed by remember { mutableStateOf(true) }
     var pickMode by remember { mutableStateOf(false) }
     var showPointBPicker by remember { mutableStateOf(false) }
@@ -243,13 +247,8 @@ fun MapScreen(
                 mapVersion = mapVersion,
                 camera = camera,
                 onCameraChange = { next ->
-                    val was = camera
                     camera = next
                     followed = false
-                    android.util.Log.i(
-                        "MAPCAMERA",
-                        "was=" + was.lat + "," + was.lon + " now=" + camera.lat + "," + camera.lon
-                    )
                 },
                 pointA = position,
                 pointB = pointB,

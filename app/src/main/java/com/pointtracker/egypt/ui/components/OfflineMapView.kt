@@ -402,13 +402,7 @@ fun OfflineMapView(
                         val dLat = (pan.y * cam.metersPerPixel) / METERS_PER_DEG_LAT
                         val dLon = (pan.x * cam.metersPerPixel) / (METERS_PER_DEG_LAT * cosLat)
                         val zoomed = cam.zoomed(zoom.toDouble())
-                        val next = zoomed.withCenter(cam.lat + dLat, cam.lon - dLon)
-                        android.util.Log.i(
-                            "MAPGESTURE",
-                            "pan=" + pan + " zoom=" + zoom + " read=" + cam.lat + "," + cam.lon +
-                                " write=" + next.lat + "," + next.lon
-                        )
-                        onCameraChange(next)
+                        onCameraChange(zoomed.withCenter(cam.lat + dLat, cam.lon - dLon))
                     }
                 }
                 .pointerInput(Unit) {

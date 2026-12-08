@@ -75,6 +75,10 @@ class MapGesturesTest {
 
     private fun camera(): Triple<Double, Double, Double> {
         compose.waitForIdle()
+        // the camera the map is drawing with, published by the screen itself
+        com.pointtracker.egypt.ui.components.CameraProbe.camera?.let {
+            return Triple(it.lat, it.lon, it.metersPerPixel)
+        }
         val node = compose.onNodeWithTag("map").fetchSemanticsNode()
         val text = node.config.getOrNull(SemanticsProperties.StateDescription) ?: "0,0,0"
         val parts = text.split(",")
