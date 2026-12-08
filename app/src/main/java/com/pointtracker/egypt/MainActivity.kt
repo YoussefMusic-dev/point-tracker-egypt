@@ -40,6 +40,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -537,7 +538,6 @@ private fun AppRoot(vm: AppViewModel) {
                     }
                 )
             },
-            snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 NavigationBar {
                     NavigationBarItem(
@@ -676,6 +676,13 @@ private fun AppRoot(vm: AppViewModel) {
                         }
                     )
                 }
+                // messages sit at the top of the screen, so they never cover the rows or buttons below
+                SnackbarHost(
+                    hostState = snackbar,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
             }
         }
     }
