@@ -255,7 +255,7 @@ class CompoundFlowTest {
         }
         // frame the whole walk: centre on Point A and widen the camera the same way for every route shot
         runCatching { clickText("Recenter") }
-        repeat(3) { runCatching { clickText("\u2212") } }
+        repeat(widen) { runCatching { clickText("\u2212") } }
         Thread.sleep(3000)
         val r = vm().route.value
         val line = "route to $name: ok=${r?.ok} distanceM=${r?.distanceM} " +
@@ -331,7 +331,7 @@ class CompoundFlowTest {
 
         // 3. the same route again, now through the compound
         openTab("Map")
-        val after = routeTo(inside2Lat, inside2Lon, "Inside 2")
+        val after = routeTo(inside2Lat, inside2Lon, "Inside 2", widen = 0)
         dump("compound-05-route-after")
         shot("compound-05-route-after.png")
         assertTrue("the route must use the compound path: $after", after.contains("compoundEdges=0").not())
