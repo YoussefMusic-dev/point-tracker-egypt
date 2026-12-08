@@ -154,6 +154,7 @@ private fun AppRoot(vm: AppViewModel) {
     var screen by rememberSaveable { mutableStateOf(SCREEN_NONE) }
     var editingPlaceId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingCompoundId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openCompoundId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val snackbar = remember { SnackbarHostState() }
     val pendingPhotos = remember(editingPlaceId, editingCompoundId) { mutableStateListOf<LocationPhoto>() }
@@ -479,10 +480,19 @@ private fun AppRoot(vm: AppViewModel) {
             compoundId = editingCompoundId,
             onBack = { screen = SCREEN_NONE },
             onSave = { item: SavedLocation ->
+                // a corner added to a compound goes back to that compound, so the next corner is one tap away
+                val backToCompound = editingCompoundId
+                val after = {
+                    screen = SCREEN_NONE
+                    if (backToCompound != null) {
+                        tab = TAB_COMPOUNDS
+                        openCompoundId = backToCompound
+                    }
+                }
                 if (editingPlaceId != null) {
-                    vm.updatePlace(item) { screen = SCREEN_NONE }
+                    vm.updatePlace(item) { after() }
                 } else {
-                    vm.createPlace(item, pendingPhotos.map { it.filePath }) { screen = SCREEN_NONE }
+                    vm.createPlace(item, pendingPhotos.map { it.filePath }) { after() }
                 }
             },
             onDelete = if (editingPlaceId != null) {
@@ -636,6 +646,8 @@ private fun AppRoot(vm: AppViewModel) {
                         mapData = vm.mapData,
                         position = locationState.displayed,
                         statuses = compoundPathStatus,
+                        selectedCompoundId = openCompoundId,
+                        onSelectCompound = { openCompoundId = it },
                         onCreateCompound = { name: String ->
                             val position = locationState.displayed
                             scope.launch {

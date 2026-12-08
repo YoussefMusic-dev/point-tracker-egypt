@@ -74,13 +74,16 @@ fun CompoundsScreen(
     mapData: MapDataStore,
     position: LivePosition?,
     statuses: Map<String, CompoundPathStatus>,
+    selectedCompoundId: String? = null,
+    onSelectCompound: (String?) -> Unit = {},
     onCreateCompound: (String) -> Unit,
     onDeleteCompound: (Compound) -> Unit,
     onAddPlaceInCompound: (Compound) -> Unit,
     onAddPath: (UserCreatedPath) -> Unit,
     onDeletePath: (String) -> Unit
 ) {
-    var open by remember { mutableStateOf<Compound?>(null) }
+    // which compound is open lives above this screen, so it survives a trip to the place editor
+    val open: Compound? = compounds.firstOrNull { it.id == selectedCompoundId }
     var showCreate by remember { mutableStateOf(false) }
     var showAddPath by remember { mutableStateOf(false) }
     var pendingDeleteCompound by remember { mutableStateOf<Compound?>(null) }
@@ -132,7 +135,7 @@ fun CompoundsScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        TextButton(onClick = { open = compound }) { Text(tr("Open", "فتح")) }
+                                        TextButton(onClick = { onSelectCompound(compound.id) }) { Text(tr("Open", "فتح")) }
                                         IconButton(onClick = { pendingDeleteCompound = compound }) {
                                             Icon(Icons.Filled.Delete, contentDescription = tr("Delete", "حذف"), tint = PointRed)
                                         }
@@ -154,7 +157,7 @@ fun CompoundsScreen(
                 TopAppBar(
                     title = { Text(compound.name) },
                     navigationIcon = {
-                        IconButton(onClick = { open = null }) {
+                        IconButton(onClick = { onSelectCompound(null) }) {
                             Icon(Icons.Filled.ArrowBack, contentDescription = tr("Back", "رجوع"))
                         }
                     }
@@ -294,7 +297,7 @@ fun CompoundsScreen(
             ),
             onConfirm = {
                 onDeleteCompound(compound)
-                if (open?.id == compound.id) open = null
+                if (open?.id == compound.id) onSelectCompound(null)
                 pendingDeleteCompound = null
             },
             onDismiss = { pendingDeleteCompound = null }
