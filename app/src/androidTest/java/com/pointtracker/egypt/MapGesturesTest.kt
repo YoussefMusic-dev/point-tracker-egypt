@@ -288,12 +288,14 @@ class MapGesturesTest {
         }
         compose.waitForIdle()
         val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
-        // ask once, then give the worker time: re-queueing it in a loop crashed the process
-        Thread.sleep(14000)
-        if (vm.route.value?.ok != true) {
-            compose.activity.runOnUiThread { vm.recalculateRoute() }
-            Thread.sleep(10000)
+        // wait for the route to reach the screen, reading state only: re-queueing it crashed the app.
+        // On this emulator a 380 m route takes about twenty seconds to build.
+        var waitedMs = 0
+        while (waitedMs < 90000 && vm.route.value?.ok != true) {
+            Thread.sleep(1000)
+            waitedMs += 1000
         }
+        Thread.sleep(2000)
         shot("route-on-road.png")
 
         val r = vm.route.value
