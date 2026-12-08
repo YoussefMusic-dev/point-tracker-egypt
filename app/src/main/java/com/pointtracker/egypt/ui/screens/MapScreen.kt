@@ -162,15 +162,10 @@ fun MapScreen(
                             if (position != null) Geo.formatLatLon(position.lat, position.lon)
                             else tr("Waiting for a GPS fix", "في انتظار إشارة GPS"),
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 13.sp
+                            fontSize = 11.sp,
+                            maxLines = 1
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                if (position != null) Geo.formatAccuracy(position.accuracyM) else "--",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if ((position?.accuracyM ?: 999f) > 20f) PointRed else PointGreen
-                            )
-                            Spacer(Modifier.width(8.dp))
                             Text(
                                 when {
                                     locationState.frozen -> tr("frozen", "مثبتة")
