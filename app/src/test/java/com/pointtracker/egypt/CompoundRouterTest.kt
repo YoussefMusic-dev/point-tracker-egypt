@@ -36,7 +36,11 @@ class CompoundRouterTest {
     private fun lat(m: Double) = lat0 + m / mPerLat
     private fun lon(m: Double) = lon0 + m / mPerLon
 
-    /** A square block of walkable streets with a node every 50 m, so snapping has somewhere to land. */
+    /**
+     * A long, narrow block of walkable streets: 300 m east to west, 100 m north to south, with a node
+     * every 50 m so snapping has somewhere to land. Two points 40 m apart inside it are a 40 m walk
+     * with the compound's own path, and a 400 m walk round the block without it.
+     */
     private fun blockTile(): MapTile {
         val nodes = ArrayList<TileNode>()
         val index = HashMap<String, Int>()
@@ -56,13 +60,18 @@ class CompoundRouterTest {
             edges.add(TileEdge(a, b, length, TileFormat.FLAG_FOOT, 0))
         }
         val step = 50.0
-        val side = 200.0
+        val width = 300.0
+        val height = 100.0
         var d = 0.0
-        while (d < side) {
+        while (d < width) {
             walk(node(d, 0.0), node(d + step, 0.0))
-            walk(node(d, side), node(d + step, side))
+            walk(node(d, height), node(d + step, height))
+            d += step
+        }
+        d = 0.0
+        while (d < height) {
             walk(node(0.0, d), node(0.0, d + step))
-            walk(node(side, d), node(side, d + step))
+            walk(node(width, d), node(width, d + step))
             d += step
         }
         return MapTile(
@@ -100,12 +109,12 @@ class CompoundRouterTest {
         createdAt = 0L
     )
 
-    // two points inside the block, 40 m apart, about 40 m from the nearest street
-    private val corner1 = place("p1", "Corner 1", lat(40.0), lon(60.0))
-    private val corner2 = place("p2", "Corner 2", lat(40.0), lon(100.0))
-    private val gate = place("p3", "Gate", lat(4.0), lon(100.0))
-    private val farInside = place("p4", "Far inside", lat(100.0), lon(100.0))
-    private val street = place("p5", "On the street", lat(-25.0), lon(100.0))
+    // two points inside the block, 40 m apart, 30 m from the nearest street on opposite sides
+    private val corner1 = place("p1", "Corner 1", lat(30.0), lon(150.0))
+    private val corner2 = place("p2", "Corner 2", lat(70.0), lon(150.0))
+    private val gate = place("p3", "Gate", lat(4.0), lon(150.0))
+    private val farInside = place("p4", "Far inside", lat(50.0), lon(150.0))
+    private val street = place("p5", "On the street", lat(-25.0), lon(150.0))
 
     @Test
     fun withoutTheCompoundNetworkTheRouteGoesAroundTheBlock() {
@@ -113,7 +122,7 @@ class CompoundRouterTest {
         assertTrue(router.prepareWithTiles(listOf(blockTile())))
         val result = router.route(corner1.lat, corner1.lon, corner2.lat, corner2.lon)
         assertNull(result.error)
-        assertTrue("the street route should be the long way round, was ${result.distanceM}", result.distanceM > 250.0)
+        assertTrue("the street route should be the long way round, was ${result.distanceM}", result.distanceM > 300.0)
         assertEquals("no compound edge should be used", 0, result.userPathEdges)
     }
 
