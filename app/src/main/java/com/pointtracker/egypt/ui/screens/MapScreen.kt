@@ -74,6 +74,7 @@ import com.pointtracker.egypt.ui.theme.PointRed
 import com.pointtracker.egypt.ui.ltr
 import com.pointtracker.egypt.ui.distanceText
 import com.pointtracker.egypt.ui.accuracyText
+import com.pointtracker.egypt.ui.speedText
 import com.pointtracker.egypt.ui.tr
 
 @OptIn(ExperimentalLayoutApi::class)
