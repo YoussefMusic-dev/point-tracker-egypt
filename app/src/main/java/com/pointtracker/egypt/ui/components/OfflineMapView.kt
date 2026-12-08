@@ -299,9 +299,11 @@ private fun buildGeometry(
  * map, or the direction from the map edge towards an off-screen position. Screen y grows
  * downwards, so north is -y.
  */
-fun headingArrowAngle(headingDeg: Float, onScreen: Boolean, dxPx: Float, dyPx: Float): Float =
-    if (onScreen) headingDeg
-    else Math.toDegrees(atan2(dxPx.toDouble(), (-dyPx).toDouble())).toFloat()
+fun headingArrowAngle(headingDeg: Float, onScreen: Boolean, dxPx: Float, dyPx: Float): Float {
+    if (onScreen) return headingDeg
+    val deg = Math.toDegrees(atan2(dxPx.toDouble(), (-dyPx).toDouble())).toFloat()
+    return ((deg % 360f) + 360f) % 360f
+}
 
 @Composable
 fun OfflineMapView(
