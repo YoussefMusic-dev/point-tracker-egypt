@@ -145,7 +145,7 @@ fun MapScreen(
             shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth().zIndex(2f)
         ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -227,11 +227,13 @@ fun MapScreen(
                         route?.takeIf { it.ok }?.let { Geo.formatDistance(it.distanceM) } ?: "--",
                         PointBlue
                     )
-                    DistancePill(
-                        tr("Remaining", "المتبقي"),
-                        if (navState.active) Geo.formatDistance(navState.remainingM) else "--",
-                        PointGreen
-                    )
+                    if (navState.active) {
+                        DistancePill(
+                            tr("Remaining", "المتبقي"),
+                            Geo.formatDistance(navState.remainingM),
+                            PointGreen
+                        )
+                    }
                     if (position != null) {
                         DistancePill(
                             tr("Accuracy", "الدقة"),
@@ -304,7 +306,7 @@ fun MapScreen(
                 Column(
                     modifier = Modifier
                         .padding(10.dp)
-                        .heightIn(max = 220.dp)
+                        .heightIn(max = 190.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
                     if (route != null && !route.ok) {
