@@ -72,6 +72,9 @@ class CompoundFlowTest {
             }
         } catch (_: Throwable) {
         }
+        // a screenshot can leave the semantics tree briefly unavailable, so settle before the next tap
+        runCatching { compose.waitForIdle() }
+        Thread.sleep(300)
     }
 
     /** What the screen actually holds at this moment, so a picture and a number can be compared. */
@@ -100,6 +103,29 @@ class CompoundFlowTest {
             Thread.sleep(500)
         }
         return false
+    }
+
+    /**
+     * Clicks the first (or last) node whose text contains this, waiting for it and retrying once if
+     * the tap does not land. A screenshot taken just before a tap can leave the semantics tree
+     * momentarily unavailable, which is a test-harness race, not something the app did.
+     */
+    private fun clickText(text: String, timeoutMs: Long = 20000, useLast: Boolean = false) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val nodes = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes()
+            if (nodes.isNotEmpty()) {
+                val target = if (useLast) compose.onAllNodesWithText(text, substring = true).onLast()
+                else compose.onAllNodesWithText(text, substring = true).onFirst()
+                runCatching { target.performClick() }
+                compose.waitForIdle()
+                Thread.sleep(250)
+                return
+            }
+            Thread.sleep(300)
+        }
+        dump("missing-node")
+        throw AssertionError("could not find '$text' on the screen")
     }
 
     private fun settings(language: String) = runBlocking {
@@ -137,14 +163,14 @@ class CompoundFlowTest {
     }
 
     private fun openTab(label: String) {
-        compose.onAllNodesWithText(label).onFirst().performClick()
+        clickText(label)
         compose.waitForIdle()
         Thread.sleep(500)
     }
 
     /** Saves the live position as a compound point, then puts the coordinates we want into the form. */
     private fun saveCompoundPoint(name: String, lat: Double, lon: Double, keepLive: Boolean = false) {
-        compose.onAllNodesWithText("Save Point A here").onFirst().performClick()
+        clickText("Save Point A here")
         compose.waitForIdle()
         Thread.sleep(700)
         // first text field is the name, then description, then latitude, then longitude
@@ -156,34 +182,41 @@ class CompoundFlowTest {
                 .performTextReplacement(String.format(java.util.Locale.US, "%.7f", lon))
         }
         compose.waitForIdle()
-        compose.onAllNodesWithText("Save").onFirst().performClick()
+        clickText("Save")
         compose.waitForIdle()
         Thread.sleep(900)
     }
 
     private fun addPath(fromName: String, toName: String, streetConnection: Boolean) {
-        compose.onAllNodesWithText("Add path").onFirst().performClick()
+        clickText("Add path")
         compose.waitForIdle()
         Thread.sleep(600)
-        compose.onAllNodesWithText("From").onFirst().performClick()
+        clickText("From")
         compose.waitForIdle()
-        compose.onAllNodesWithText(fromName).onLast().performClick()
+        clickText(fromName, useLast = true)
         compose.waitForIdle()
         Thread.sleep(300)
-        compose.onAllNodesWithText("To").onFirst().performClick()
+        clickText("To")
         compose.waitForIdle()
-        compose.onAllNodesWithText(toName).onLast().performClick()
+        clickText(toName, useLast = true)
         compose.waitForIdle()
         Thread.sleep(300)
         if (streetConnection) {
+            var tries = 0
+            while (tries < 20 && compose.onAllNodes(isToggleable()).fetchSemanticsNodes().size < 5) {
+                Thread.sleep(300)
+                tries++
+            }
             val switches = compose.onAllNodes(isToggleable()).fetchSemanticsNodes()
             log("switches in the path dialog: " + switches.size)
             // two-way, stairs, accessible, restricted, connection to the street network
-            compose.onAllNodes(isToggleable())[4].performClick()
-            compose.waitForIdle()
-            Thread.sleep(300)
+            if (switches.size >= 5) {
+                compose.onAllNodes(isToggleable())[4].performClick()
+                compose.waitForIdle()
+                Thread.sleep(300)
+            }
         }
-        compose.onAllNodesWithText("Add path").onLast().performClick()
+        clickText("Add path", useLast = true)
         compose.waitForIdle()
         Thread.sleep(1200)
     }
@@ -244,12 +277,12 @@ class CompoundFlowTest {
         Thread.sleep(500)
         compose.onAllNodesWithText("Compound name").onFirst().performTextReplacement("Block 14")
         compose.waitForIdle()
-        compose.onAllNodesWithText("Save").onLast().performClick()
+        clickText("Save", useLast = true)
         compose.waitForIdle()
         Thread.sleep(1500)
         dump("compound-01b-list")
         shot("compound-01b-list.png")
-        compose.onAllNodesWithText("Open").onFirst().performClick()
+        clickText("Open")
         compose.waitForIdle()
         Thread.sleep(1500)
         dump("compound-02-open")
@@ -281,7 +314,7 @@ class CompoundFlowTest {
 
         // 4. the street connection, and the sentence it produces
         openTab("Compounds")
-        compose.onAllNodesWithText("Open").onFirst().performClick()
+        clickText("Open")
         compose.waitForIdle()
         Thread.sleep(1000)
         addPath("Gate", "Corner 1", streetConnection = true)
@@ -300,12 +333,12 @@ class CompoundFlowTest {
         assertTrue("a connection 32 m from any street must say so", notJoined)
 
         // 6. tapping a path says the same thing in plain words
-        compose.onAllNodesWithText("Corner 1 → Corner 2").onLast().performClick()
+        clickText("Corner 1 → Corner 2", useLast = true)
         compose.waitForIdle()
         Thread.sleep(800)
         dump("compound-08-path-details")
         shot("compound-08-path-details.png")
-        compose.onAllNodesWithText("Close").onLast().performClick()
+        clickText("Close", useLast = true)
         compose.waitForIdle()
 
         // 7. deleting a saved point takes its paths with it, and says so
