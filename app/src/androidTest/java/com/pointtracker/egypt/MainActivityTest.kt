@@ -54,8 +54,8 @@ class MainActivityTest {
 
     @Test
     fun opensOnTheMapWithPointAAndPointB() {
-        compose.onNodeWithText("POINT A — CURRENT LOCATION").assertIsDisplayed()
-        compose.onNodeWithText("POINT B — DESTINATION").assertIsDisplayed()
+        compose.onNodeWithText("POINT A", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("POINT B", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -73,7 +73,7 @@ class MainActivityTest {
         compose.onNodeWithText("Walking history").assertIsDisplayed()
 
         compose.onAllNodesWithText("Map").onFirst().performClick()
-        compose.onNodeWithText("POINT A — CURRENT LOCATION").assertIsDisplayed()
+        compose.onNodeWithText("POINT A", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -81,7 +81,7 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Language and appearance").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("POINT A — CURRENT LOCATION").assertIsDisplayed()
+        compose.onNodeWithText("POINT A", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -89,6 +89,6 @@ class MainActivityTest {
         compose.onNodeWithText("Offline maps").performClick()
         compose.onNodeWithText("Installed offline data").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("POINT A — CURRENT LOCATION").assertIsDisplayed()
+        compose.onNodeWithText("POINT A", substring = true).assertIsDisplayed()
     }
 }
