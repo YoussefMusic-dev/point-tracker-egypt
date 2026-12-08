@@ -258,4 +258,42 @@ class MapGesturesTest {
         val drift = kotlin.math.abs(settled.first - panned.first) + kotlin.math.abs(settled.second - panned.second)
         assertTrue("the camera moved back by itself after the drag (drift=$drift)", drift < 0.00005)
     }
+
+    /**
+     * The two pictures that matter for 1.0.5: the heading arrow turned to a known direction on a
+     * real map, and a walking route running along the roads drawn on that map.
+     */
+    @Test
+    fun arrowAndRouteOnRealMap() {
+        setOnboardingDone()
+        dismissFirstRunOffer()
+        Thread.sleep(1500)
+
+        // the emulator console will not supply a heading, so the app is told one
+        com.pointtracker.egypt.location.LocationProbe.bearingDegOverride = 90f
+        compose.waitForIdle()
+        Thread.sleep(2500)
+        shot("arrow-east.png")
+
+        // a destination about 250 m north, so the route has to follow the streets between them
+        compose.activity.runOnUiThread {
+            val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
+            vm.setPointBFromTap(30.0466, 31.2357)
+        }
+        compose.waitForIdle()
+        Thread.sleep(4000)
+        compose.activity.runOnUiThread {
+            val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
+            vm.recalculateRoute()
+        }
+        Thread.sleep(6000)
+        shot("route-on-road.png")
+
+        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
+        val r = vm.route.value
+        val line = "ROUTE ok=${r?.ok} distanceM=${r?.distanceM} points=${r?.points?.size} " +
+            "error=${r?.error} detail=${r?.errorDetail} snapA=${r?.startSnapDistanceM} snapB=${r?.endSnapDistanceM}"
+        android.util.Log.i("GESTURE", line)
+        FileOutputStream(File(outDir, "route-diag.txt"), true).use { it.write((line + "\n").toByteArray()) }
+    }
 }

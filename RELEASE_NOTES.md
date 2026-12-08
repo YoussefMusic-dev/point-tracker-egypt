@@ -2,6 +2,12 @@
 
 An offline GPS point tracker for walking in Egypt. Point A is where you are, Point B is where you want to go, and the app keeps them separate, named, and never rounded.
 
+## What's new in 1.0.5
+
+- **The arrival time keeps working when you stand still.** It used to show "--" the moment the phone reported no speed, which is exactly what happens when you stop to look at the screen. It now falls back to your own average walking speed for this walk, and only shows "--" before you have moved at all.
+- **Every unit follows the language on screen.** Distance, accuracy and speed now go through one formatter: m and km in English, م and كم in Arabic, and the same for m/s and km/h. The numbers themselves never change with the language.
+- **A blue heading arrow shows which way you are facing.** It sits at your position on the map, turned to the direction the phone reports. When your position is off the visible map it pins to the edge pointing at you, with the distance to it beside it.
+
 ## What's new in 1.0.4
 
 - **The map has room to be a map.** On a small screen the map was a strip about eighty pixels tall. The chips now sit on one line, the coordinates on one line, the duplicate accuracy reading is gone from the Point A card, and the secondary actions (Precision, Compare, Freeze A) are behind one More control. The map roughly doubled in height without losing a single control.
