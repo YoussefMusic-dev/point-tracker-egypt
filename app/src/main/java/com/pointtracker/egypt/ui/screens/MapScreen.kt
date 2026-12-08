@@ -281,14 +281,22 @@ fun MapScreen(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
                 horizontalAlignment = Alignment.End
             ) {
-                FilledTonalButton(onClick = {
-                    followed = true
-                    position?.let { camera = camera.withCenter(it.lat, it.lon) }
-                }) { Text(tr("Recenter", "توسيط")) }
-                Spacer(Modifier.height(6.dp))
-                FilledTonalButton(onClick = { camera = camera.zoomed(1.6) }) { Text("+") }
-                Spacer(Modifier.height(6.dp))
-                FilledTonalButton(onClick = { camera = camera.zoomed(1 / 1.6) }) { Text("−") }
+                val tight = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                FilledTonalButton(
+                    onClick = {
+                        followed = true
+                        position?.let { camera = camera.withCenter(it.lat, it.lon) }
+                    },
+                    contentPadding = tight
+                ) { Text(tr("Recenter", "توسيط"), style = MaterialTheme.typography.labelMedium) }
+                Spacer(Modifier.height(4.dp))
+                FilledTonalButton(onClick = { camera = camera.zoomed(1.6) }, contentPadding = tight) {
+                    Text("+", style = MaterialTheme.typography.labelMedium)
+                }
+                Spacer(Modifier.height(4.dp))
+                FilledTonalButton(onClick = { camera = camera.zoomed(1 / 1.6) }, contentPadding = tight) {
+                    Text("−", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
 
