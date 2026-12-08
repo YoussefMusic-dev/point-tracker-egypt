@@ -156,7 +156,8 @@ class MapGesturesTest {
             vm.setPointBFromTap(30.0554, 31.2405)
         }
         compose.waitForIdle()
-        Thread.sleep(2500)
+        // the route is computed on a worker: give it time so the amber snap notice can appear
+        Thread.sleep(7000)
         shot("arabic-01-map.png")
         dragAcrossMap(0.45f)
         compose.waitForIdle()
