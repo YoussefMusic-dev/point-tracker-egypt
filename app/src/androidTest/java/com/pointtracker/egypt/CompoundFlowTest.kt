@@ -338,9 +338,12 @@ class CompoundFlowTest {
 
         // 4. the street connection, and the sentence it produces
         openTab("Compounds")
-        clickText("Open")
-        compose.waitForIdle()
-        Thread.sleep(1000)
+        // saving a corner now comes back to this compound, so it may already be open
+        if (!waitForText("Add path", 3000)) {
+            clickText("Open")
+            compose.waitForIdle()
+            Thread.sleep(1000)
+        }
         addPath("Gate", "Corner 1", streetConnection = true)
         val joined = waitForText("Joined to the street network")
         log("joined sentence on the screen: $joined")

@@ -516,7 +516,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 say("Deleted ${item.name}", "تم حذف ${item.name}")
             else
                 say(
-                    "Deleted ${item.name}, and the $pathsRemoved compound path(s) that started or ended there",
+                    if (pathsRemoved == 1)
+                        "Deleted ${item.name}, and the one compound path that started or ended there"
+                    else
+                        "Deleted ${item.name}, and the $pathsRemoved compound paths that started or ended there",
                     "تم حذف ${item.name}، ومعها ${ltr("$pathsRemoved")} مسار في المجمع كان يبدأ أو ينتهي هناك"
                 )
             onDone()
@@ -530,7 +533,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 say("Deleted compound ${item.name}", "تم حذف المجمع ${item.name}")
             else
                 say(
-                    "Deleted compound ${item.name} and its $pathsRemoved path(s). Its saved points stay in Saved Places.",
+                    if (pathsRemoved == 1)
+                        "Deleted compound ${item.name} and its one path. Its saved points stay in Saved Places."
+                    else
+                        "Deleted compound ${item.name} and its $pathsRemoved paths. Its saved points stay in Saved Places.",
                     "تم حذف المجمع ${item.name} و${ltr("$pathsRemoved")} مسار. تبقى نقاطه في الأماكن المحفوظة."
                 )
             onDone()
