@@ -243,7 +243,7 @@ class CompoundFlowTest {
         Thread.sleep(1200)
     }
 
-    private fun routeTo(lat: Double, lon: Double, name: String): String {
+    private fun routeTo(lat: Double, lon: Double, name: String, widen: Int = 1): String {
         compose.activity.runOnUiThread { vm().setPointBFromTap(lat, lon, name) }
         compose.waitForIdle()
         var waited = 0L
