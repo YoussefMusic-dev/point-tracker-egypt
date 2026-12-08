@@ -397,13 +397,18 @@ fun OfflineMapView(
                 .background(if (colors.background.luminance() > 0.5f) Color(0xFFF3F1EC) else Color(0xFF14181C))
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        android.util.Log.i("MAPGESTURE", "pan=" + pan + " zoom=" + zoom)
                         val cam = liveCamera
                         val cosLat = cos(Math.toRadians(cam.lat)).coerceAtLeast(0.15)
                         val dLat = (pan.y * cam.metersPerPixel) / METERS_PER_DEG_LAT
                         val dLon = (pan.x * cam.metersPerPixel) / (METERS_PER_DEG_LAT * cosLat)
                         val zoomed = cam.zoomed(zoom.toDouble())
-                        onCameraChange(zoomed.withCenter(cam.lat + dLat, cam.lon - dLon))
+                        val next = zoomed.withCenter(cam.lat + dLat, cam.lon - dLon)
+                        android.util.Log.i(
+                            "MAPGESTURE",
+                            "pan=" + pan + " zoom=" + zoom + " read=" + cam.lat + "," + cam.lon +
+                                " write=" + next.lat + "," + next.lon
+                        )
+                        onCameraChange(next)
                     }
                 }
                 .pointerInput(Unit) {
