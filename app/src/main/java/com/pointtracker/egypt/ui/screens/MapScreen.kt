@@ -119,6 +119,8 @@ fun MapScreen(
     var showPointBPicker by remember { mutableStateOf(false) }
     var showCoordDialog by remember { mutableStateOf(false) }
     var showStopConfirm by remember { mutableStateOf(false) }
+    // the secondary actions fold away so the map keeps the room
+    var showMore by remember { mutableStateOf(false) }
 
     val position = locationState.displayed
     // Follow the walk only when a new fix arrives and the user has not taken the map over. This
@@ -302,7 +304,7 @@ fun MapScreen(
                 Column(
                     modifier = Modifier
                         .padding(10.dp)
-                        .heightIn(max = 300.dp)
+                        .heightIn(max = 220.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
                     if (route != null && !route.ok) {
@@ -335,17 +337,6 @@ fun MapScreen(
                             Spacer(Modifier.width(4.dp))
                             Text(tr("Save Point A", "حفظ النقطة أ"))
                         }
-                        OutlinedButton(onClick = onOpenPrecision) {
-                            Text(tr("Precision", "دقة التسجيل"))
-                        }
-                        OutlinedButton(onClick = onOpenCompare) {
-                            Text(tr("Compare", "مقارنة"))
-                        }
-                        if (locationState.frozen) {
-                            OutlinedButton(onClick = onUnfreezeA) { Text(tr("Unfreeze A", "تحرير أ")) }
-                        } else {
-                            OutlinedButton(onClick = onFreezeA) { Text(tr("Freeze A", "تثبيت أ")) }
-                        }
                         Button(
                             onClick = onStartNavigation,
                             enabled = pointB != null && position != null,
@@ -353,6 +344,22 @@ fun MapScreen(
                         ) {
                             Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                             Text(tr("Navigate", "ابدأ التوجيه"))
+                        }
+                        OutlinedButton(onClick = { showMore = !showMore }) {
+                            Text(if (showMore) tr("Fewer", "أقل") else tr("More", "المزيد"))
+                        }
+                        if (showMore) {
+                            OutlinedButton(onClick = onOpenPrecision) {
+                                Text(tr("Precision", "دقة التسجيل"))
+                            }
+                            OutlinedButton(onClick = onOpenCompare) {
+                                Text(tr("Compare", "مقارنة"))
+                            }
+                            if (locationState.frozen) {
+                                OutlinedButton(onClick = onUnfreezeA) { Text(tr("Unfreeze A", "تحرير أ")) }
+                            } else {
+                                OutlinedButton(onClick = onFreezeA) { Text(tr("Freeze A", "تثبيت أ")) }
+                            }
                         }
                     }
                 }
