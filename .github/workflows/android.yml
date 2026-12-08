@@ -136,6 +136,39 @@ jobs:
             perf-out/
             app/build/outputs/androidTest-results/connected/
 
+  phone-shots:
+    name: Screenshots at phone size
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: gradle/actions/setup-gradle@v3
+      - name: The same screens on a 1080x2400 handset
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash .github/scripts/phone-shots.sh
+      - name: Upload the phone-size screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-report
+          path: |
+            perf-out/
+
   android15-check:
     name: Android 15 check
     if: github.event_name == 'workflow_dispatch'
