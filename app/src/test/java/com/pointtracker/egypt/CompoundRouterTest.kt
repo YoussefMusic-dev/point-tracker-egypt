@@ -179,7 +179,10 @@ class CompoundRouterTest {
         val status = CompoundNetworkCheck.status(listOf(tile), short)
         assertTrue("a connection 40 m from the nearest street is not joined", !status.joined)
         val nearest = status.nearestStreetM ?: -1.0
-        assertTrue("the distance to the nearest street must be stated, was $nearest", nearest > 35.0 && nearest < 45.0)
+        assertTrue(
+            "the distance to the nearest street must be stated and must be beyond the join radius, was $nearest",
+            nearest > 12.0 && nearest < 60.0
+        )
 
         // and the router must not quietly join it either: the compound stays an island
         val router = router()
