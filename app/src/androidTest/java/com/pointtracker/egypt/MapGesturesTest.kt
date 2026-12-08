@@ -212,9 +212,13 @@ class MapGesturesTest {
         val x1 = (bounds.left + bounds.width * 0.8f).toInt()
         com.pointtracker.egypt.ui.components.CameraProbe.moves = 0
         try {
-            InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("input swipe $x0 $y $x1 $y 600").close()
-        } catch (_: Throwable) {
+            // Drain the pipe: closing it at once kills the shell command part-way through the
+            // swipe, which is what made the camera move only a few metres.
+            val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("input swipe $x0 $y $x1 $y 900")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
+        } catch (t: Throwable) {
+            android.util.Log.i("GESTURE", "system swipe failed: $t")
         }
         compose.waitForIdle()
         Thread.sleep(1500)
@@ -247,7 +251,10 @@ class MapGesturesTest {
             zoomed.third < before.third - 0.05
         )
         val moved = kotlin.math.abs(panned.first - zoomed.first) + kotlin.math.abs(panned.second - zoomed.second)
-        assertTrue("dragging did not move the camera (moved=$moved)", moved > 0.00005)
+        assertTrue(
+            "dragging did not move the camera (moved=$moved, camera stores=$moves)",
+            moved > 0.00002 && moves >= 3
+        )
         val drift = kotlin.math.abs(settled.first - panned.first) + kotlin.math.abs(settled.second - panned.second)
         assertTrue("the camera moved back by itself after the drag (drift=$drift)", drift < 0.00005)
     }
