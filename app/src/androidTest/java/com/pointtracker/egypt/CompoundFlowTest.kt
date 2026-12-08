@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -19,6 +21,7 @@ import androidx.test.rule.GrantPermissionRule
 import com.pointtracker.egypt.ui.AppViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +71,17 @@ class CompoundFlowTest {
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
             }
         } catch (_: Throwable) {
+        }
+    }
+
+    /** What the screen actually holds at this moment, so a picture and a number can be compared. */
+    private fun dump(name: String) {
+        try {
+            FileOutputStream(File(outDir, "$name-tree.txt")).use {
+                it.write(compose.onRoot().printToString(maxDepth = 16).toByteArray())
+            }
+        } catch (t: Throwable) {
+            log("tree dump $name failed: $t")
         }
     }
 
@@ -184,7 +198,7 @@ class CompoundFlowTest {
             Thread.sleep(1000)
             waited += 1000
         }
-        Thread.sleep(1500)
+        Thread.sleep(2500)
         val r = vm().route.value
         val line = "route to $name: ok=${r?.ok} distanceM=${r?.distanceM} " +
             "compoundEdges=${r?.userPathEdges} error=${r?.error}"
@@ -194,6 +208,10 @@ class CompoundFlowTest {
 
     @Test
     fun theCompoundNetworkIsWhatMakesTheWalkShort() {
+        assumeTrue(
+            "needs the emulator GPS and the real Cairo package: pass -e compoundE2e true",
+            InstrumentationRegistry.getArguments().getString("compoundE2e") == "true"
+        )
         settings("en")
         installCairoPackage()
         compose.activityRule.scenario.recreate()
@@ -213,7 +231,10 @@ class CompoundFlowTest {
 
         // 1. the same two points with no compound network: the route goes round the block
         val before = routeTo(inside2Lat, inside2Lon, "Inside 2")
+        dump("compound-01-route-before")
         shot("compound-01-route-before.png")
+        Thread.sleep(2500)
+        shot("compound-01b-route-before.png")
         assertTrue("the route before the compound must be the long way round: $before", distance(before) > 250.0)
 
         // 2. the flow the user was given, through the screens
@@ -225,25 +246,36 @@ class CompoundFlowTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Save").onLast().performClick()
         compose.waitForIdle()
-        Thread.sleep(1200)
+        Thread.sleep(1500)
+        dump("compound-01b-list")
+        shot("compound-01b-list.png")
         compose.onAllNodesWithText("Open").onFirst().performClick()
         compose.waitForIdle()
-        Thread.sleep(1200)
+        Thread.sleep(1500)
+        dump("compound-02-open")
+        shot("compound-02-open.png")
+        assertTrue(
+            "the compound screen did not open: 'Save Point A here' never appeared",
+            waitForText("Save Point A here", 20000)
+        )
 
         saveCompoundPoint("Corner 1", inside1Lat, inside1Lon, keepLive = true)
         saveCompoundPoint("Corner 2", inside2Lat, inside2Lon)
         saveCompoundPoint("Gate", gateLat, gateLon)
-        shot("compound-02-points.png")
+        dump("compound-03-points")
+        shot("compound-03-points.png")
 
         addPath("Corner 1", "Corner 2", streetConnection = false)
-        shot("compound-03-paths.png")
+        dump("compound-04-paths")
+        shot("compound-04-paths.png")
         val afterPaths = waitForText("Corner 1 → Corner 2")
         log("path listed: $afterPaths")
 
         // 3. the same route again, now through the compound
         openTab("Map")
         val after = routeTo(inside2Lat, inside2Lon, "Inside 2")
-        shot("compound-04-route-after.png")
+        dump("compound-05-route-after")
+        shot("compound-05-route-after.png")
         assertTrue("the route must use the compound path: $after", after.contains("compoundEdges=0").not())
         assertTrue("the route must be the short one: $after", distance(after) < 150.0)
 
@@ -255,21 +287,24 @@ class CompoundFlowTest {
         addPath("Gate", "Corner 1", streetConnection = true)
         val joined = waitForText("Joined to the street network")
         log("joined sentence on the screen: $joined")
-        shot("compound-05-joined.png")
+        dump("compound-06-joined")
+        shot("compound-06-joined.png")
         assertTrue("a connection 4 m from a street must be reported as joined", joined)
 
         // 5. a connection that stops short is reported, not invented
         addPath("Corner 1", "Corner 2", streetConnection = true)
         val notJoined = waitForText("Not joined to the street network")
         log("not-joined sentence on the screen: $notJoined")
-        shot("compound-06-not-joined.png")
+        dump("compound-07-not-joined")
+        shot("compound-07-not-joined.png")
         assertTrue("a connection 32 m from any street must say so", notJoined)
 
         // 6. tapping a path says the same thing in plain words
         compose.onAllNodesWithText("Corner 1 → Corner 2").onLast().performClick()
         compose.waitForIdle()
         Thread.sleep(800)
-        shot("compound-07-path-details.png")
+        dump("compound-08-path-details")
+        shot("compound-08-path-details.png")
         compose.onAllNodesWithText("Close").onLast().performClick()
         compose.waitForIdle()
 
@@ -281,7 +316,8 @@ class CompoundFlowTest {
         compose.waitForIdle()
         Thread.sleep(1500)
         val deleted = waitForText("Deleted Corner 2", 15000)
-        shot("compound-08-point-deleted.png")
+        dump("compound-09-point-deleted")
+        shot("compound-09-point-deleted.png")
         log("delete sentence on the screen: $deleted")
         assertTrue("deleting a point used by a path must say what it removed", deleted)
     }

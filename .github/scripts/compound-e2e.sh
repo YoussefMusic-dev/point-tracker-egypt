@@ -24,7 +24,7 @@ sleep 2
 adb emu geo fix 31.229100 30.044050 30 8 1.4 90 || true
 sleep 3
 
-adb shell am instrument -w -e class "$PKG".CompoundFlowTest \
+adb shell am instrument -w -e compoundE2e true -e class "$PKG".CompoundFlowTest \
   "$PKG".test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
 status=0
 if grep -q 'FAILURES' instrument.log; then
