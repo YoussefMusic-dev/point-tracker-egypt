@@ -1,0 +1,293 @@
+package com.pointtracker.egypt
+
+import android.Manifest
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import com.pointtracker.egypt.ui.AppViewModel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * The flow the user was given for his compound, driven through the screens on an emulator with the
+ * real Cairo map package installed: create the compound, save its corners, draw the paths, draw the
+ * street connection, and then look at what the route does.
+ *
+ * The two numbers that matter are his: without his network the route goes round the block, and with
+ * it the route is the line he drew. Both are read from the router's own result, and the screens are
+ * photographed as they are at the moment of the reading.
+ *
+ * Point A comes from the emulator's GPS (`adb emu geo fix` in the run script), not from a stub.
+ */
+@RunWith(AndroidJUnit4::class)
+class CompoundFlowTest {
+
+    @get:Rule(order = 0)
+    val permissions: GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+        Manifest.permission.POST_NOTIFICATIONS
+    )
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    // A block in downtown Cairo. Two points inside it 53 m apart; walking round the block is ~460 m.
+    private val inside1Lat = 30.044050
+    private val inside1Lon = 31.229100
+    private val inside2Lat = 30.044050
+    private val inside2Lon = 31.228550
+    private val gateLat = 30.043730
+    private val gateLon = 31.229180
+
+    private val outDir: File by lazy {
+        File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "shots").apply { mkdirs() }
+    }
+
+    private fun shot(name: String) {
+        try {
+            val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            FileOutputStream(File(outDir, name)).use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun log(line: String) {
+        android.util.Log.i("COMPOUND", line)
+        FileOutputStream(File(outDir, "compound-diag.txt"), true).use { it.write((line + "\n").toByteArray()) }
+    }
+
+    private fun vm(): AppViewModel =
+        androidx.lifecycle.ViewModelProvider(compose.activity)[AppViewModel::class.java]
+
+    private fun waitForText(text: String, timeoutMs: Long = 30000): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()) return true
+            Thread.sleep(500)
+        }
+        return false
+    }
+
+    private fun settings(language: String) = runBlocking {
+        val dao = PointTrackerApp.get().database.userSettingsDao()
+        val current = dao.get() ?: com.pointtracker.egypt.data.db.UserSettings()
+        dao.upsert(current.copy(language = language, onboardingDone = true))
+    }
+
+    /** The real city package, downloaded through the app's own code from the published release. */
+    private fun installCairoPackage() = runBlocking {
+        val app = PointTrackerApp.get()
+        val repo = app.mapPackages
+        val entry = repo.bundledCatalog().firstOrNull { it.id == "cairo-city" }
+        assertTrue("the bundled catalogue must list cairo-city", entry != null)
+        val installed = repo.allPackages().firstOrNull { it.id == entry!!.id && it.state == "installed" }
+        if (installed == null) {
+            val result = repo.download(entry!!)
+            assertTrue("the Cairo package did not download: " + (result.exceptionOrNull()?.message ?: ""), result.isSuccess)
+        }
+        app.mapDataStore.reload(repo.installedFiles())
+        log("package cairo-city installed=" + repo.packageFile(entry!!.id).length() + " bytes")
+    }
+
+    private fun dismissFirstRunOffer() {
+        repeat(10) {
+            if (compose.onAllNodesWithText("Install a map to start").fetchSemanticsNodes().isEmpty()) return
+            compose.onAllNodesWithText("Choose another area").onFirst().performClick()
+            compose.waitForIdle()
+            Thread.sleep(300)
+            val back = compose.onAllNodesWithContentDescription("Back").fetchSemanticsNodes()
+            if (back.isNotEmpty()) compose.onAllNodesWithContentDescription("Back").onFirst().performClick()
+            compose.waitForIdle()
+            Thread.sleep(300)
+        }
+    }
+
+    private fun openTab(label: String) {
+        compose.onAllNodesWithText(label).onFirst().performClick()
+        compose.waitForIdle()
+        Thread.sleep(500)
+    }
+
+    /** Saves the live position as a compound point, then puts the coordinates we want into the form. */
+    private fun saveCompoundPoint(name: String, lat: Double, lon: Double, keepLive: Boolean = false) {
+        compose.onAllNodesWithText("Save Point A here").onFirst().performClick()
+        compose.waitForIdle()
+        Thread.sleep(700)
+        // first text field is the name, then description, then latitude, then longitude
+        compose.onAllNodesWithText("Name").onFirst().performTextReplacement(name)
+        if (!keepLive) {
+            compose.onAllNodesWithText("Latitude (7 decimals kept exactly)").onFirst()
+                .performTextReplacement(String.format(java.util.Locale.US, "%.7f", lat))
+            compose.onAllNodesWithText("Longitude (7 decimals kept exactly)").onFirst()
+                .performTextReplacement(String.format(java.util.Locale.US, "%.7f", lon))
+        }
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Save").onFirst().performClick()
+        compose.waitForIdle()
+        Thread.sleep(900)
+    }
+
+    private fun addPath(fromName: String, toName: String, streetConnection: Boolean) {
+        compose.onAllNodesWithText("Add path").onFirst().performClick()
+        compose.waitForIdle()
+        Thread.sleep(600)
+        compose.onAllNodesWithText("From").onFirst().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText(fromName).onLast().performClick()
+        compose.waitForIdle()
+        Thread.sleep(300)
+        compose.onAllNodesWithText("To").onFirst().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText(toName).onLast().performClick()
+        compose.waitForIdle()
+        Thread.sleep(300)
+        if (streetConnection) {
+            val switches = compose.onAllNodes(isToggleable()).fetchSemanticsNodes()
+            log("switches in the path dialog: " + switches.size)
+            // two-way, stairs, accessible, restricted, connection to the street network
+            compose.onAllNodes(isToggleable())[4].performClick()
+            compose.waitForIdle()
+            Thread.sleep(300)
+        }
+        compose.onAllNodesWithText("Add path").onLast().performClick()
+        compose.waitForIdle()
+        Thread.sleep(1200)
+    }
+
+    private fun routeTo(lat: Double, lon: Double, name: String): String {
+        compose.activity.runOnUiThread { vm().setPointBFromTap(lat, lon, name) }
+        compose.waitForIdle()
+        var waited = 0L
+        while (waited < 120000) {
+            val state = vm().route.value
+            if (state != null && (state.ok || state.error != null)) break
+            Thread.sleep(1000)
+            waited += 1000
+        }
+        Thread.sleep(1500)
+        val r = vm().route.value
+        val line = "route to $name: ok=${r?.ok} distanceM=${r?.distanceM} " +
+            "compoundEdges=${r?.userPathEdges} error=${r?.error}"
+        log(line)
+        return line
+    }
+
+    @Test
+    fun theCompoundNetworkIsWhatMakesTheWalkShort() {
+        settings("en")
+        installCairoPackage()
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        Thread.sleep(3000)
+        dismissFirstRunOffer()
+
+        // Point A is the emulator's GPS fix, planted by the run script
+        var waited = 0L
+        while (waited < 60000 && vm().locationState.value.displayed == null) {
+            Thread.sleep(1000)
+            waited += 1000
+        }
+        val fix = vm().locationState.value.displayed
+        assertTrue("the emulator never produced a position, so Point A is not real", fix != null)
+        log("Point A from the emulator GPS: " + fix!!.lat + "," + fix.lon + " accuracy=" + fix.accuracyM)
+
+        // 1. the same two points with no compound network: the route goes round the block
+        val before = routeTo(inside2Lat, inside2Lon, "Inside 2")
+        shot("compound-01-route-before.png")
+        assertTrue("the route before the compound must be the long way round: $before", distance(before) > 250.0)
+
+        // 2. the flow the user was given, through the screens
+        openTab("Compounds")
+        compose.onNodeWithContentDescription("New compound").performClick()
+        compose.waitForIdle()
+        Thread.sleep(500)
+        compose.onAllNodesWithText("Compound name").onFirst().performTextReplacement("Block 14")
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Save").onLast().performClick()
+        compose.waitForIdle()
+        Thread.sleep(1200)
+        compose.onAllNodesWithText("Open").onFirst().performClick()
+        compose.waitForIdle()
+        Thread.sleep(1200)
+
+        saveCompoundPoint("Corner 1", inside1Lat, inside1Lon, keepLive = true)
+        saveCompoundPoint("Corner 2", inside2Lat, inside2Lon)
+        saveCompoundPoint("Gate", gateLat, gateLon)
+        shot("compound-02-points.png")
+
+        addPath("Corner 1", "Corner 2", streetConnection = false)
+        shot("compound-03-paths.png")
+        val afterPaths = waitForText("Corner 1 → Corner 2")
+        log("path listed: $afterPaths")
+
+        // 3. the same route again, now through the compound
+        openTab("Map")
+        val after = routeTo(inside2Lat, inside2Lon, "Inside 2")
+        shot("compound-04-route-after.png")
+        assertTrue("the route must use the compound path: $after", after.contains("compoundEdges=0").not())
+        assertTrue("the route must be the short one: $after", distance(after) < 150.0)
+
+        // 4. the street connection, and the sentence it produces
+        openTab("Compounds")
+        compose.onAllNodesWithText("Open").onFirst().performClick()
+        compose.waitForIdle()
+        Thread.sleep(1000)
+        addPath("Gate", "Corner 1", streetConnection = true)
+        val joined = waitForText("Joined to the street network")
+        log("joined sentence on the screen: $joined")
+        shot("compound-05-joined.png")
+        assertTrue("a connection 4 m from a street must be reported as joined", joined)
+
+        // 5. a connection that stops short is reported, not invented
+        addPath("Corner 1", "Corner 2", streetConnection = true)
+        val notJoined = waitForText("Not joined to the street network")
+        log("not-joined sentence on the screen: $notJoined")
+        shot("compound-06-not-joined.png")
+        assertTrue("a connection 32 m from any street must say so", notJoined)
+
+        // 6. tapping a path says the same thing in plain words
+        compose.onAllNodesWithText("Corner 1 → Corner 2").onLast().performClick()
+        compose.waitForIdle()
+        Thread.sleep(800)
+        shot("compound-07-path-details.png")
+        compose.onAllNodesWithText("Close").onLast().performClick()
+        compose.waitForIdle()
+
+        // 7. deleting a saved point takes its paths with it, and says so
+        val corner2 = runBlocking { PointTrackerApp.get().repository.locations.all() }
+            .firstOrNull { it.name == "Corner 2" }
+        assertTrue("Corner 2 should be a saved place", corner2 != null)
+        compose.activity.runOnUiThread { vm().deletePlace(corner2!!) }
+        compose.waitForIdle()
+        Thread.sleep(1500)
+        val deleted = waitForText("Deleted Corner 2", 15000)
+        shot("compound-08-point-deleted.png")
+        log("delete sentence on the screen: $deleted")
+        assertTrue("deleting a point used by a path must say what it removed", deleted)
+    }
+
+    private fun distance(line: String): Double {
+        val match = Regex("distanceM=([0-9.]+)").find(line) ?: return -1.0
+        return match.groupValues[1].toDoubleOrNull() ?: -1.0
+    }
+}
