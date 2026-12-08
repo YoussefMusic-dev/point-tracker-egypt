@@ -190,6 +190,15 @@ fun CompoundsScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(12.dp)
                 ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { onAddPlaceInCompound(compound) }) {
+                            Text(tr("Save Point A here", "احفظ النقطة أ هنا"))
+                        }
+                        OutlinedButton(onClick = { showAddPath = true }, enabled = compoundPlaces.size >= 2) {
+                            Text(tr("Add path", "إضافة مسار"))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         if (compoundPlaces.isEmpty()) {
                             tr(
@@ -204,15 +213,6 @@ fun CompoundsScreen(
                         },
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { onAddPlaceInCompound(compound) }) {
-                            Text(tr("Save Point A here", "احفظ النقطة أ هنا"))
-                        }
-                        OutlinedButton(onClick = { showAddPath = true }, enabled = compoundPlaces.size >= 2) {
-                            Text(tr("Add path", "إضافة مسار"))
-                        }
-                    }
                     Spacer(Modifier.height(8.dp))
                     InfoBanner(
                         tr(

@@ -190,6 +190,10 @@ class CompoundFlowTest {
         clickText("Save Point A here")
         compose.waitForIdle()
         Thread.sleep(700)
+        if (!waitForText("Name", 15000)) {
+            dump("no-place-editor")
+            throw AssertionError("tapping 'Save Point A here' did not open the place editor")
+        }
         // first text field is the name, then description, then latitude, then longitude
         compose.onAllNodesWithText("Name").onFirst().performTextReplacement(name)
         if (!keepLive) {
