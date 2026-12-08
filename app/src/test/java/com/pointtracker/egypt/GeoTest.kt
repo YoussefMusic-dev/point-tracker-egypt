@@ -73,16 +73,17 @@ class GeoTest {
         val text = Geo.formatLatLon(30.1234568, 31.2357000)
         assertEquals("\u2066", text.substring(0, 1))
         assertEquals("\u2069", text.substring(text.length - 1))
-        assertEquals("30.1234568, 31.2357000", visible(text))
+        assertEquals("30.12346, 31.23570", visible(text))
         assertEquals("±5.0 m", visible(Geo.formatAccuracy(5.0f)))
         assertEquals("5 m", visible(Geo.formatKmAndMeters(5.0)))
         assertEquals("2 min", visible(Geo.formatDuration(120)))
     }
 
     @Test
-    fun coordinateFormatKeepsSevenDecimals() {
+    fun exportsKeepSevenDecimalsAndTheHeaderShowsFive() {
+        // exports carry full precision; the header shows about a metre so both points fit one line
         assertEquals("30.1234568", Geo.formatCoord(30.123456789))
-        assertEquals("31.2357000", visible(Geo.formatLatLon(31.2357, 31.2357)).substring(12))
+        assertEquals("31.23570", visible(Geo.formatLatLon(31.2357, 31.2357)).substring(10))
     }
 
     @Test
