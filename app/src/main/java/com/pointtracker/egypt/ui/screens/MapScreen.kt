@@ -165,7 +165,8 @@ fun MapScreen(
                             else tr("Waiting for a GPS fix", "في انتظار إشارة GPS"),
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -188,7 +189,9 @@ fun MapScreen(
                             }
                         }
                     }
-                    Column(horizontalAlignment = Alignment.End) {
+                    // Both columns take half the width: in Arabic the longer Point B label used to
+                    // squeeze Point A's coordinates until the longitude was clipped away.
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                         Text(
                             tr("POINT B — DESTINATION", "النقطة ب — الوجهة"),
                             style = MaterialTheme.typography.labelSmall,
