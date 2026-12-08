@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -128,6 +129,22 @@ class CompoundFlowTest {
         throw AssertionError("could not find '$text' on the screen")
     }
 
+    /** Clicks a control by its test tag, waiting for it and failing with a dump of the screen. */
+    private fun clickTag(tag: String, timeoutMs: Long = 20000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+                compose.onAllNodesWithTag(tag, useUnmergedTree = true).onFirst().performClick()
+                compose.waitForIdle()
+                Thread.sleep(300)
+                return
+            }
+            Thread.sleep(300)
+        }
+        dump("missing-tag")
+        throw AssertionError("could not find the $tag control on the screen")
+    }
+
     private fun settings(language: String) = runBlocking {
         val dao = PointTrackerApp.get().database.userSettingsDao()
         val current = dao.get() ?: com.pointtracker.egypt.data.db.UserSettings()
@@ -191,12 +208,12 @@ class CompoundFlowTest {
         clickText("Add path")
         compose.waitForIdle()
         Thread.sleep(600)
-        clickText("From")
+        clickTag("path-from")
         compose.waitForIdle()
         clickText(fromName, useLast = true)
         compose.waitForIdle()
         Thread.sleep(300)
-        clickText("To")
+        clickTag("path-to")
         compose.waitForIdle()
         clickText(toName, useLast = true)
         compose.waitForIdle()
@@ -216,7 +233,7 @@ class CompoundFlowTest {
                 Thread.sleep(300)
             }
         }
-        clickText("Add path", useLast = true)
+        clickTag("path-confirm")
         compose.waitForIdle()
         Thread.sleep(1200)
     }

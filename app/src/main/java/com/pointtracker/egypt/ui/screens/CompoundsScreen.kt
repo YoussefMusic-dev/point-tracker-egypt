@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.pointtracker.egypt.core.Geo
 import com.pointtracker.egypt.data.db.Compound
@@ -151,7 +152,6 @@ fun CompoundsScreen(
         val compound = open!!
         val compoundPlaces = places.filter { it.compoundId == compound.id }
         val compoundPaths = paths.filter { it.compoundId == compound.id }
-        val center = compoundPlaces.firstOrNull() ?: compoundPlaces.firstOrNull()
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -190,6 +190,21 @@ fun CompoundsScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(12.dp)
                 ) {
+                    Text(
+                        if (compoundPlaces.isEmpty()) {
+                            tr(
+                                "No points in this compound yet. Save Point A here at each corner.",
+                                "لا توجد نقاط في هذا المجمع بعد. احفظ النقطة أ هنا عند كل ركن."
+                            )
+                        } else {
+                            tr(
+                                "${compoundPlaces.size} points: " + compoundPlaces.joinToString(", ") { it.name },
+                                "${compoundPlaces.size} نقاط: " + compoundPlaces.joinToString("، ") { it.name }
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { onAddPlaceInCompound(compound) }) {
                             Text(tr("Save Point A here", "احفظ النقطة أ هنا"))
@@ -378,7 +393,9 @@ private fun AddPathDialog(
         text = {
             Column(modifier = Modifier.height(420.dp).verticalScroll(rememberScrollState())) {
                 Text(tr("From", "من"), style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(onClick = { fromMenu = true }) { Text(from?.name ?: "--") }
+                OutlinedButton(onClick = { fromMenu = true }, modifier = Modifier.testTag("path-from")) {
+                    Text(from?.name ?: "--")
+                }
                 androidx.compose.material3.DropdownMenu(expanded = fromMenu, onDismissRequest = { fromMenu = false }) {
                     places.forEach { place ->
                         androidx.compose.material3.DropdownMenuItem(
@@ -389,7 +406,9 @@ private fun AddPathDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(tr("To", "إلى"), style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(onClick = { toMenu = true }) { Text(to?.name ?: "--") }
+                OutlinedButton(onClick = { toMenu = true }, modifier = Modifier.testTag("path-to")) {
+                    Text(to?.name ?: "--")
+                }
                 androidx.compose.material3.DropdownMenu(expanded = toMenu, onDismissRequest = { toMenu = false }) {
                     places.forEach { place ->
                         androidx.compose.material3.DropdownMenuItem(
@@ -422,6 +441,7 @@ private fun AddPathDialog(
         },
         confirmButton = {
             TextButton(
+                modifier = Modifier.testTag("path-confirm"),
                 enabled = from != null && to != null && from?.id != to?.id,
                 onClick = {
                     val a = from!!
