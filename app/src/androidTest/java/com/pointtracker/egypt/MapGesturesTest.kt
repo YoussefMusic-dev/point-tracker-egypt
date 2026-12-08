@@ -281,15 +281,17 @@ class MapGesturesTest {
             vm.setPointBFromTap(30.0466, 31.2357)
         }
         compose.waitForIdle()
-        Thread.sleep(4000)
-        compose.activity.runOnUiThread {
-            val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
-            vm.recalculateRoute()
+        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
+        // wait for the route itself, not a fixed sleep: the picture must show it, not a "--"
+        var waited = 0
+        while (waited < 30000 && vm.route.value?.ok != true) {
+            compose.activity.runOnUiThread { vm.recalculateRoute() }
+            Thread.sleep(2000)
+            waited += 2000
         }
-        Thread.sleep(6000)
+        Thread.sleep(2500)
         shot("route-on-road.png")
 
-        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.pointtracker.egypt.ui.AppViewModel::class.java]
         val r = vm.route.value
         val line = "ROUTE ok=${r?.ok} distanceM=${r?.distanceM} points=${r?.points?.size} " +
             "error=${r?.error} detail=${r?.errorDetail} snapA=${r?.startSnapDistanceM} snapB=${r?.endSnapDistanceM}"
