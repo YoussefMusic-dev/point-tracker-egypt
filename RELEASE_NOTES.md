@@ -2,6 +2,16 @@
 
 An offline GPS point tracker for walking in Egypt. Point A is where you are, Point B is where you want to go, and the app keeps them separate, named, and never rounded.
 
+## What's new in 1.0.7
+
+- **Your own compound now carries the walk.** Build the network inside a compound once, add one path that reaches the street, and a walk between two points inside it goes through the compound instead of around the block. On a downtown Cairo compound that was 393 m the long way round and is now 53 m through your own paths.
+- **Every connector says whether it reaches the street.** Each path in the compound shows either the street it joins and how far the join is ("Joined to the street network, 4 m from the compound point") or the gap when it stops short ("Not joined to the street network: the nearest walkable street is 32 m away"). A connector that stops short is visible before you walk it, not after.
+- **A compound with no way out says so.** If no path in the compound reaches a street, the screen says the compound is not joined yet and tells you what to draw, instead of quietly routing you the long way.
+- **Saving a corner keeps you in the compound.** After you save Point A as a corner, you come back to the compound with the count updated, so the next corner is one tap away instead of a trip back through the list.
+- **The compound names the points it holds.** "3 points: Corner 1, Corner 2, Gate" sits above the buttons, so you can see what saved and what من and إلى will offer.
+- **Tapping a path shows what it is.** Tap any path to see its two ends, its length, whether it is two-way, has stairs, is accessible or restricted, and whether it is joined to the street.
+- **Deleting a place or a compound takes its paths with it, and says how many.** "Deleted Corner 2, and the one compound path that started or ended there". No path is left pointing at a place that is gone, and nothing disappears without a count.
+
 ## What's new in 1.0.6
 
 - **Asking for a route twice no longer closes the app.** Setting a destination while a route was still being worked out could crash the app: the walking graph was being rebuilt underneath the search that was reading it. Route requests now go through one at a time, so a second tap waits its turn instead of closing the screen.
