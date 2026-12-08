@@ -250,6 +250,7 @@ fun MapScreen(
                 onCameraChange = { next ->
                     camera = next
                     followed = false
+                    CameraProbe.moves += 1
                 },
                 pointA = position,
                 pointB = pointB,

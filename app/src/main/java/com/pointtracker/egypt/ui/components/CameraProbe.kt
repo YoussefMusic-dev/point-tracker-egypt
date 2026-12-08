@@ -10,4 +10,8 @@ package com.pointtracker.egypt.ui.components
 object CameraProbe {
     @Volatile
     var camera: MapCamera? = null
+
+    /** How many times the screen has been asked to move the camera since the counter was reset. */
+    @Volatile
+    var moves: Int = 0
 }

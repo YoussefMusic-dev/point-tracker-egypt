@@ -204,32 +204,26 @@ class MapGesturesTest {
         val zoomed = camera()
         shot("gesture-02-zoomed.png")
 
-        // find the strip of map between the two cards that actually receives the drag
-        var band = -1f
-        var panned = zoomed
-        for (candidate in listOf(0.5f, 0.35f, 0.65f)) {
-            val after = dragAcrossMap(candidate, 900L)
-            val shifted = kotlin.math.abs(after.first - zoomed.first) + kotlin.math.abs(after.second - zoomed.second)
-            android.util.Log.i("GESTURE", "drag band $candidate shifted the camera by $shifted")
-            if (shifted > 0.00005) {
-                band = candidate
-                panned = after
-                break
-            }
-        }
-
-        // measure only the drag from here: clear the renderer's counters, then drag once more
+        // A real system swipe, not a synthetic Compose gesture: the synthetic one never reaches
+        // the map in this app, while the system one does, which the app's own logs showed.
+        val bounds = compose.onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
+        val y = (bounds.top + bounds.height * 0.5f).toInt()
+        val x0 = (bounds.left + bounds.width * 0.2f).toInt()
+        val x1 = (bounds.left + bounds.width * 0.8f).toInt()
+        com.pointtracker.egypt.ui.components.CameraProbe.moves = 0
         try {
             InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("dumpsys gfxinfo com.pointtracker.egypt reset").close()
+                .executeShellCommand("input swipe $x0 $y $x1 $y 600").close()
         } catch (_: Throwable) {
         }
-        Thread.sleep(400)
-        if (band > 0f) {
-            panned = dragAcrossMap(band)
-            compose.waitForIdle()
-            Thread.sleep(1200)
+        compose.waitForIdle()
+        Thread.sleep(1500)
+        val panned = camera()
+        val moves = com.pointtracker.egypt.ui.components.CameraProbe.moves
+        FileOutputStream(File(outDir, "drag-diag.txt"), true).use {
+            it.write(("system swipe $x0,$y to $x1,$y moves=$moves panned=" + panned.first + "," + panned.second + "\n").toByteArray())
         }
+        android.util.Log.i("GESTURE", "system swipe moves=$moves")
         shot("gesture-03-panned.png")
 
         Thread.sleep(2000)
