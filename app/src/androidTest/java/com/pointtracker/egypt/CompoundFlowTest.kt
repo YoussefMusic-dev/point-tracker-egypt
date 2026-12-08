@@ -231,7 +231,10 @@ class CompoundFlowTest {
             Thread.sleep(1000)
             waited += 1000
         }
-        Thread.sleep(2500)
+        // frame the whole walk: centre on Point A and widen the camera the same way for every route shot
+        runCatching { clickText("Recenter") }
+        repeat(3) { runCatching { clickText("\u2212") } }
+        Thread.sleep(3000)
         val r = vm().route.value
         val line = "route to $name: ok=${r?.ok} distanceM=${r?.distanceM} " +
             "compoundEdges=${r?.userPathEdges} error=${r?.error}"
