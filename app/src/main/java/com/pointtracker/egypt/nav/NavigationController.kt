@@ -32,6 +32,8 @@ data class NavigationState(
     val startedAt: Long = 0L,
     val elapsedMs: Long = 0L,
     val currentSpeedMps: Double = 0.0,
+    /** The walk's own average speed so far: what the arrival time uses when the phone reads 0. */
+    val averageSpeedMps: Double = 0.0,
     val etaSeconds: Long = 0L,
     val accuracyM: Float? = null,
     val recalculating: Boolean = false,
@@ -182,7 +184,16 @@ class NavigationController {
 
         val elapsed = System.currentTimeMillis() - current.startedAt - pauseAccumulatedMs
         val speed = if (position.speedMps != null && position.speedMps > 0f) position.speedMps.toDouble() else current.currentSpeedMps
-        val eta = if (speed > 0.3) (remaining / speed).toLong() else 0L
+        // Standing still must not erase the arrival time: the phone reports 0 m/s whenever the
+        // walker stops, which is exactly when a picture gets taken. Fall back to the walk's own
+        // average speed, so the estimate keeps working and only resets if the walk never moved.
+        val averageSpeed = if (elapsed > 5000 && walked > 5.0) walked / (elapsed / 1000.0) else 0.0
+        val speedForEta = when {
+            speed > 0.3 -> speed
+            averageSpeed > 0.3 -> averageSpeed
+            else -> 0.0
+        }
+        val eta = if (speedForEta > 0.0 && remaining > 1.0) (remaining / speedForEta).toLong() else 0L
 
         _state.value = current.copy(
             lastFix = position,
@@ -196,6 +207,7 @@ class NavigationController {
             arrived = arrived,
             elapsedMs = elapsed,
             currentSpeedMps = speed,
+            averageSpeedMps = averageSpeed,
             etaSeconds = eta,
             recalculating = shouldRecalc
         )

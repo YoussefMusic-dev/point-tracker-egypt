@@ -26,16 +26,30 @@ private const val PDI = "\u2069"
  */
 fun ltr(text: String): String = LRI + text + PDI
 
+/**
+ * Puts the unit into the language on screen. Only the unit moves: the digits, the decimal point
+ * and the sign are the same run in both languages, so a value never changes meaning with the
+ * language. The longer units are replaced first so " m/s" is not caught by " m".
+ */
+fun localizeUnits(base: String, arabic: Boolean): String =
+    if (!arabic) base
+    else base
+        .replace(" km/h", " كم/س")
+        .replace(" m/s", " م/ث")
+        .replace(" km", " كم")
+        .replace(" m", " م")
+
 /** A distance in the units the language on screen uses: km and m in English, كم and م in Arabic. */
 @Composable
-fun distanceText(meters: Double?, oneDecimalUnder10: Boolean = true): String {
-    val base = com.pointtracker.egypt.core.Geo.formatDistance(meters, oneDecimalUnder10)
-    return if (LocalArabic.current) base.replace(" km", " كم").replace(" m", " م") else base
-}
+fun distanceText(meters: Double?, oneDecimalUnder10: Boolean = true): String =
+    localizeUnits(com.pointtracker.egypt.core.Geo.formatDistance(meters, oneDecimalUnder10), LocalArabic.current)
 
 /** The accuracy the phone reports, with the unit in the language on screen. */
 @Composable
-fun accuracyText(meters: Float?): String {
-    val base = com.pointtracker.egypt.core.Geo.formatAccuracy(meters)
-    return if (LocalArabic.current) base.replace(" m", " م") else base
-}
+fun accuracyText(meters: Float?): String =
+    localizeUnits(com.pointtracker.egypt.core.Geo.formatAccuracy(meters), LocalArabic.current)
+
+/** Speed with the unit in the language on screen. */
+@Composable
+fun speedText(mps: Double): String =
+    localizeUnits(String.format(java.util.Locale.US, "%.1f m/s", mps), LocalArabic.current)
