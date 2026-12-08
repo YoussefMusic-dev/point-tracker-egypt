@@ -21,7 +21,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
 # put the emulator's GPS in Cairo, so the camera is over the data that was just downloaded
-adb emu geo fix 31.2357 30.0444 30 8 1.4 45 || true
+adb emu geo fix 31.2357 30.0444 30 8 1.4 90 || true
 sleep 2
 
 adb shell am instrument -w -e class "$PKG".MapOpenPerformanceTest,"$PKG".MapGesturesTest -e perfE2e true \

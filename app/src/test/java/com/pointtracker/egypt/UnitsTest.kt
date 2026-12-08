@@ -1,6 +1,7 @@
 package com.pointtracker.egypt
 
 import com.pointtracker.egypt.core.Geo
+import com.pointtracker.egypt.ui.components.headingArrowAngle
 import com.pointtracker.egypt.ui.localizeUnits
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -34,5 +35,16 @@ class UnitsTest {
         val acc = Geo.formatAccuracy(3.0f).replace("\u2066", "").replace("\u2069", "")
         assertEquals("±3.0 m", acc)
         assertEquals("±3.0 م", localizeUnits(acc, true))
+    }
+
+    @Test
+    fun theHeadingArrowPointsWhereItShould() {
+        // on the map: the phone's own bearing
+        assertEquals(45f, headingArrowAngle(45f, true, 100f, 100f), 0.01f)
+        // off the map: towards the position, clockwise from north
+        assertEquals(90f, headingArrowAngle(0f, false, 50f, 0f), 0.01f)    // due east
+        assertEquals(180f, headingArrowAngle(0f, false, 0f, 50f), 0.01f)   // due south
+        assertEquals(0f, headingArrowAngle(0f, false, 0f, -50f), 0.01f)    // due north
+        assertEquals(270f, headingArrowAngle(0f, false, -50f, 0f), 0.01f)  // due west
     }
 }

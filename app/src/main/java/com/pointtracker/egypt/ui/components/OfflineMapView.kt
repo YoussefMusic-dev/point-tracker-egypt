@@ -294,6 +294,15 @@ private fun buildGeometry(
  * Tiles are read and their geometry is built off the main thread, a first frame appears as soon as
  * the first tiles arrive, and the rest fills in while the screen stays responsive.
  */
+/**
+ * The angle the heading arrow is drawn at: the phone's own bearing when the position is on the
+ * map, or the direction from the map edge towards an off-screen position. Screen y grows
+ * downwards, so north is -y.
+ */
+fun headingArrowAngle(headingDeg: Float, onScreen: Boolean, dxPx: Float, dyPx: Float): Float =
+    if (onScreen) headingDeg
+    else Math.toDegrees(atan2(dxPx.toDouble(), (-dyPx).toDouble())).toFloat()
+
 @Composable
 fun OfflineMapView(
     mapData: MapDataStore,
@@ -649,17 +658,16 @@ fun OfflineMapView(
                         p.x.coerceIn(24f, size.width - 24f),
                         p.y.coerceIn(24f, size.height - 24f)
                     )
-                    val angle = if (inside) heading else Math.toDegrees(
-                        atan2((p.x - edge.x).toDouble(), (edge.y - p.y).toDouble())
-                    ).toFloat()
+                    val angle = headingArrowAngle(heading, inside, p.x - edge.x, p.y - edge.y)
                     rotate(degrees = angle, pivot = edge) {
+                        // a wide, short triangle like the online build's, its tail clear of the dot
                         val tri = Path().apply {
-                            moveTo(edge.x, edge.y - 27f)
-                            lineTo(edge.x - 11f, edge.y + 5f)
-                            lineTo(edge.x + 11f, edge.y + 5f)
+                            moveTo(edge.x, edge.y - 30f)
+                            lineTo(edge.x - 15f, edge.y - 6f)
+                            lineTo(edge.x + 15f, edge.y - 6f)
                             close()
                         }
-                        drawPath(tri, color = Color.White, style = Stroke(width = 4f))
+                        drawPath(tri, color = Color.White, style = Stroke(width = 4.5f))
                         drawPath(tri, color = PointBlue)
                     }
                     if (!inside) {
