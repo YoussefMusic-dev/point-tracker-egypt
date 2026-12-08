@@ -155,7 +155,7 @@ fun MapScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            tr("POINT A — CURRENT LOCATION", "النقطة أ — موقعك الحالي"),
+                            tr("POINT A — YOU", "النقطة أ — أنت"),
                             style = MaterialTheme.typography.labelSmall,
                             color = PointBlue,
                             fontWeight = FontWeight.Bold
