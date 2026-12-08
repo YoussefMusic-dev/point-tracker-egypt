@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -296,7 +297,20 @@ class MapGesturesTest {
             waitedMs += 1000
         }
         Thread.sleep(2000)
+        // what the screen actually holds at the moment the picture is taken
+        val pre = "PRE ok=${vm.route.value?.ok} dist=${vm.route.value?.distanceM} " +
+            "routing=${vm.routing.value} points=${vm.route.value?.points?.size} " +
+            "b=${vm.pointB.value?.lat},${vm.pointB.value?.lon}"
+        android.util.Log.i("GESTURE", pre)
+        FileOutputStream(File(outDir, "route-diag.txt"), true).use { it.write((pre + "\n").toByteArray()) }
+        runCatching {
+            FileOutputStream(File(outDir, "route-tree.txt"), true).use {
+                it.write((compose.onRoot().printToString(maxDepth = 14) + "\n---\n").toByteArray())
+            }
+        }
         shot("route-on-road.png")
+        Thread.sleep(3000)
+        shot("route-on-road-late.png")
 
         val r = vm.route.value
         val line = "ROUTE ok=${r?.ok} distanceM=${r?.distanceM} points=${r?.points?.size} " +
