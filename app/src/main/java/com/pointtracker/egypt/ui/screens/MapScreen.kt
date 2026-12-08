@@ -72,6 +72,8 @@ import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointGreen
 import com.pointtracker.egypt.ui.theme.PointRed
 import com.pointtracker.egypt.ui.ltr
+import com.pointtracker.egypt.ui.distanceText
+import com.pointtracker.egypt.ui.accuracyText
 import com.pointtracker.egypt.ui.tr
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -214,25 +216,25 @@ fun MapScreen(
                 ) {
                     DistancePill(
                         tr("Straight line", "خط مستقيم"),
-                        straightLine?.let { Geo.formatDistance(it) } ?: "--",
+                        straightLine?.let { distanceText(it) } ?: "--",
                         PointAmber
                     )
                     DistancePill(
                         tr("Walking route", "مسار المشي"),
-                        route?.takeIf { it.ok }?.let { Geo.formatDistance(it.distanceM) } ?: "--",
+                        route?.takeIf { it.ok }?.let { distanceText(it.distanceM) } ?: "--",
                         PointBlue
                     )
                     if (navState.active) {
                         DistancePill(
                             tr("Remaining", "المتبقي"),
-                            Geo.formatDistance(navState.remainingM),
+                            distanceText(navState.remainingM),
                             PointGreen
                         )
                     }
                     if (position != null) {
                         DistancePill(
                             tr("Accuracy", "الدقة"),
-                            Geo.formatAccuracy(position.accuracyM),
+                            accuracyText(position.accuracyM),
                             if (position.accuracyM > 20f) PointRed else PointGreen
                         )
                     }
@@ -466,8 +468,8 @@ private fun NavigationPanel(
                 )
                 Spacer(Modifier.height(6.dp))
             }
-            KeyValueRow(tr("Remaining", "المتبقي"), Geo.formatDistance(navState.remainingM))
-            KeyValueRow(tr("Walked", "المشي"), Geo.formatDistance(navState.walkedM))
+            KeyValueRow(tr("Remaining", "المتبقي"), distanceText(navState.remainingM))
+            KeyValueRow(tr("Walked", "المشي"), distanceText(navState.walkedM))
             KeyValueRow(
                 tr("Arrival in", "الوصول بعد"),
                 if (navState.etaSeconds > 0) Geo.formatDuration(navState.etaSeconds) else "--"
@@ -478,7 +480,7 @@ private fun NavigationPanel(
             )
             KeyValueRow(
                 tr("Accuracy", "الدقة"),
-                Geo.formatAccuracy(navState.accuracyM),
+                accuracyText(navState.accuracyM),
                 valueColor = if ((navState.accuracyM ?: 999f) > 20f) PointRed else null
             )
             Spacer(Modifier.height(6.dp))
@@ -540,7 +542,7 @@ private fun PointBPickerDialog(
                                         Text(place.name, style = MaterialTheme.typography.bodyLarge)
                                         if (position != null) {
                                             Text(
-                                                Geo.formatDistance(
+                                                distanceText(
                                                     Geo.distanceMeters(position.lat, position.lon, place.lat, place.lon)
                                                 ),
                                                 style = MaterialTheme.typography.labelSmall,

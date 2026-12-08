@@ -512,7 +512,7 @@ private fun AppRoot(vm: AppViewModel) {
         else -> Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(tr("Point Tracker Egypt", "متتبع النقاط مصر")) },
+                    title = { Text(tr("Point Tracker Egypt", "متتبع النقاط - مصر")) },
                     actions = {
                         TextButton(onClick = { screen = SCREEN_MAPS }) {
                             Text(tr("Offline maps", "الخرائط"))

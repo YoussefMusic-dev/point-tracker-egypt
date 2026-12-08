@@ -58,6 +58,7 @@ import com.pointtracker.egypt.ui.components.TextEntryDialog
 import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointPurple
 import com.pointtracker.egypt.ui.theme.PointRed
+import com.pointtracker.egypt.ui.distanceText
 import com.pointtracker.egypt.ui.tr
 import java.util.UUID
 
@@ -207,7 +208,7 @@ fun CompoundsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     (path.name.ifBlank { tr("Path", "مسار") }) +
-                                        " · " + Geo.formatDistance(
+                                        " · " + distanceText(
                                             path.manualLengthM
                                                 ?: Geo.distanceMeters(path.fromLat, path.fromLon, path.toLat, path.toLon)
                                         ),

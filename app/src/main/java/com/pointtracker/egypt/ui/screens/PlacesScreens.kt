@@ -68,6 +68,8 @@ import com.pointtracker.egypt.ui.components.KeyValueRow
 import com.pointtracker.egypt.ui.components.SectionCard
 import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointRed
+import com.pointtracker.egypt.ui.distanceText
+import com.pointtracker.egypt.ui.accuracyText
 import com.pointtracker.egypt.ui.tr
 import androidx.compose.material3.ExperimentalMaterial3Api
 import java.io.File
@@ -252,7 +254,7 @@ private fun PlaceRow(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    entry.distanceM?.let { Geo.formatDistance(it) } ?: "--",
+                    entry.distanceM?.let { distanceText(it) } ?: "--",
                     style = MaterialTheme.typography.titleMedium,
                     color = PointBlue
                 )
@@ -457,7 +459,7 @@ fun PlaceEditScreen(
             )
             if (currentAccuracy != null && isNew) {
                 Text(
-                    tr("Recorded accuracy: ", "دقة التسجيل: ") + Geo.formatAccuracy(currentAccuracy),
+                    tr("Recorded accuracy: ", "دقة التسجيل: ") + accuracyText(currentAccuracy),
                     style = MaterialTheme.typography.labelSmall
                 )
             }

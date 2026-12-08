@@ -25,3 +25,17 @@ private const val PDI = "\u2069"
  * flips latitude and longitude around.
  */
 fun ltr(text: String): String = LRI + text + PDI
+
+/** A distance in the units the language on screen uses: km and m in English, كم and م in Arabic. */
+@Composable
+fun distanceText(meters: Double?, oneDecimalUnder10: Boolean = true): String {
+    val base = com.pointtracker.egypt.core.Geo.formatDistance(meters, oneDecimalUnder10)
+    return if (LocalArabic.current) base.replace(" km", " كم").replace(" m", " م") else base
+}
+
+/** The accuracy the phone reports, with the unit in the language on screen. */
+@Composable
+fun accuracyText(meters: Float?): String {
+    val base = com.pointtracker.egypt.core.Geo.formatAccuracy(meters)
+    return if (LocalArabic.current) base.replace(" m", " م") else base
+}

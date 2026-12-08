@@ -261,7 +261,7 @@ fun SettingsScreen(
                 Text(
                     tr(
                         "Map data © OpenStreetMap contributors, ODbL 1.0. Point Tracker Egypt version " + com.pointtracker.egypt.BuildConfig.VERSION_NAME,
-                        "بيانات الخريطة © مساهمو OpenStreetMap، رخصة " + com.pointtracker.egypt.ui.ltr("ODbL 1.0.") + " متتبع النقاط مصر إصدار " + com.pointtracker.egypt.ui.ltr(com.pointtracker.egypt.BuildConfig.VERSION_NAME)
+                        "بيانات الخريطة © مساهمو OpenStreetMap، رخصة " + com.pointtracker.egypt.ui.ltr("ODbL 1.0.") + " متتبع النقاط - مصر إصدار " + com.pointtracker.egypt.ui.ltr(com.pointtracker.egypt.BuildConfig.VERSION_NAME)
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

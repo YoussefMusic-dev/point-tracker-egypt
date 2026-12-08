@@ -57,6 +57,7 @@ import com.pointtracker.egypt.ui.components.SectionCard
 import com.pointtracker.egypt.ui.components.TextEntryDialog
 import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointRed
+import com.pointtracker.egypt.ui.distanceText
 import com.pointtracker.egypt.ui.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,7 +119,7 @@ fun RoutesScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                KeyValueRow(tr("Total distance", "المسافة الكلية"), Geo.formatDistance(total))
+                                KeyValueRow(tr("Total distance", "المسافة الكلية"), distanceText(total))
                                 KeyValueRow(
                                     tr("Estimated time", "الوقت المتوقع"),
                                     Geo.formatDuration((total / walkingSpeedMps.coerceAtLeast(0.3)).toLong())
@@ -285,7 +286,7 @@ fun HistoryScreen(
                 )
                 Column(modifier = Modifier.padding(12.dp)) {
                     KeyValueRow(tr("Destination", "الوجهة"), record.destinationName.ifBlank { "--" })
-                    KeyValueRow(tr("Walked", "المسافة"), Geo.formatDistance(record.distanceM))
+                    KeyValueRow(tr("Walked", "المسافة"), distanceText(record.distanceM))
                     KeyValueRow(tr("Duration", "المدة"), Geo.formatDuration(record.durationS))
                     KeyValueRow(tr("Average speed", "متوسط السرعة"), String.format(java.util.Locale.US, "%.2f m/s", record.avgSpeedMps))
                     KeyValueRow(tr("Max speed", "أقصى سرعة"), String.format(java.util.Locale.US, "%.2f m/s", record.maxSpeedMps))
@@ -332,7 +333,7 @@ fun HistoryScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                Geo.formatDistance(record.distanceM) + " · " + Geo.formatDuration(record.durationS),
+                                                distanceText(record.distanceM) + " · " + Geo.formatDuration(record.durationS),
                                                 style = MaterialTheme.typography.bodyMedium
                                             )
                                         }

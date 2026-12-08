@@ -47,6 +47,8 @@ import com.pointtracker.egypt.ui.theme.PointAmber
 import com.pointtracker.egypt.ui.theme.PointBlue
 import com.pointtracker.egypt.ui.theme.PointGreen
 import com.pointtracker.egypt.ui.theme.PointRed
+import com.pointtracker.egypt.ui.distanceText
+import com.pointtracker.egypt.ui.accuracyText
 import com.pointtracker.egypt.ui.tr
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -86,7 +88,7 @@ fun PrecisionScreen(
         ) {
             SectionCard(title = tr("Current signal", "الإشارة الحالية")) {
                 Text(
-                    Geo.formatAccuracy(position?.accuracyM),
+                    accuracyText(position?.accuracyM),
                     fontSize = 40.sp,
                     fontWeight = FontWeight.Bold,
                     color = when {
@@ -127,9 +129,9 @@ fun PrecisionScreen(
                 KeyValueRow(tr("Samples", "القراءات"), "${session.count} / ${session.target}")
                 if (session.count > 0) {
                     KeyValueRow(tr("Mean position", "متوسط الموقع"), Geo.formatLatLon(session.meanLat, session.meanLon), mono = true)
-                    KeyValueRow(tr("Best accuracy seen", "أفضل دقة"), Geo.formatAccuracy(session.bestAccuracy))
-                    KeyValueRow(tr("Average accuracy", "متوسط الدقة"), Geo.formatAccuracy(session.meanAccuracy))
-                    KeyValueRow(tr("Scatter radius", "نصف قطر التشتت"), Geo.formatDistance(session.spreadM))
+                    KeyValueRow(tr("Best accuracy seen", "أفضل دقة"), accuracyText(session.bestAccuracy))
+                    KeyValueRow(tr("Average accuracy", "متوسط الدقة"), accuracyText(session.meanAccuracy))
+                    KeyValueRow(tr("Scatter radius", "نصف قطر التشتت"), distanceText(session.spreadM))
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -260,7 +262,7 @@ fun CompareScreen(
             SectionCard(title = tr("Difference", "الفرق")) {
                 KeyValueRow(
                     tr("Straight-line separation", "المسافة بخط مستقيم"),
-                    separation?.let { Geo.formatDistance(it) } ?: "--"
+                    separation?.let { distanceText(it) } ?: "--"
                 )
                 if (lat1 != null && lon1 != null && lat2 != null && lon2 != null) {
                     val metersPerDegLat = 111132.0
@@ -284,7 +286,7 @@ fun CompareScreen(
                         mono = true
                     )
                 }
-                KeyValueRow(tr("Current GPS accuracy", "دقة GPS الحالية"), Geo.formatAccuracy(accuracy))
+                KeyValueRow(tr("Current GPS accuracy", "دقة GPS الحالية"), accuracyText(accuracy))
                 val verdict = when (confidence) {
                     SeparationConfidence.HIGH -> tr(
                         "Clearly distinguishable at the current accuracy",
