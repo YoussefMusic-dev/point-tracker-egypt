@@ -34,13 +34,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -91,6 +89,7 @@ import com.pointtracker.egypt.ui.ltr
 import com.pointtracker.egypt.ui.packageLabel
 import com.pointtracker.egypt.ui.tr
 import com.pointtracker.egypt.ui.trStatic
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -157,7 +156,7 @@ private fun AppRoot(vm: AppViewModel) {
     var editingCompoundId by rememberSaveable { mutableStateOf<String?>(null) }
     var openCompoundId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val snackbar = remember { SnackbarHostState() }
+    var visibleMessage by remember { mutableStateOf<String?>(null) }
     val pendingPhotos = remember(editingPlaceId, editingCompoundId) { mutableStateListOf<LocationPhoto>() }
 
     val allPaths by produceState(initialValue = emptyList<UserCreatedPath>(), compounds, routes) {
@@ -182,11 +181,15 @@ private fun AppRoot(vm: AppViewModel) {
         }
     }
 
+    // The message is part of the layout, not drawn over it: while it is up the screen below it moves
+    // down, so no distance, coordinate, route line, path row or button is ever hidden behind it.
     LaunchedEffect(message) {
         val text = message
         if (text != null) {
-            snackbar.showSnackbar(text)
+            visibleMessage = text
             vm.clearMessage()
+            delay(4500)
+            visibleMessage = null
         }
     }
 
@@ -573,7 +576,9 @@ private fun AppRoot(vm: AppViewModel) {
                 }
             }
         ) { padding ->
-            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                visibleMessage?.let { text -> MessageBar(text) }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     TAB_MAP -> MapScreen(
                         locationState = locationState,
@@ -676,15 +681,25 @@ private fun AppRoot(vm: AppViewModel) {
                         }
                     )
                 }
-                // messages sit at the top of the screen, so they never cover the rows or buttons below
-                SnackbarHost(
-                    hostState = snackbar,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                )
+                }
             }
         }
+    }
+}
+
+/** A message bar that takes its own space in the layout instead of covering what is underneath. */
+@Composable
+private fun MessageBar(text: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.inverseSurface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = text,
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        )
     }
 }
 

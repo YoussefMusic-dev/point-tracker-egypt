@@ -337,6 +337,26 @@ class CompoundFlowTest {
         assertTrue("the route must use the compound path: $after", after.contains("compoundEdges=0").not())
         assertTrue("the route must be the short one: $after", distance(after) < 150.0)
 
+        // 3b. with a message up, nothing important may be behind it: the distance chips, both
+        // coordinate rows and the route line all stay readable
+        clickText("Save Point A")
+        compose.waitForIdle()
+        Thread.sleep(700)
+        assertTrue("the place editor did not open", waitForText("Name", 15000))
+        compose.onAllNodesWithText("Name").onFirst().performTextReplacement("Checker")
+        compose.waitForIdle()
+        clickText("Save", useLast = true)
+        compose.waitForIdle()
+        Thread.sleep(900)
+        val withMessage = compose.onRoot().printToString(maxDepth = 100)
+        dump("compound-05b-message-on-map")
+        shot("compound-05b-message-on-map.png")
+        log("message on the map screen: Saved: Checker visible=" + withMessage.contains("Saved: Checker"))
+        assertTrue("the message must be on the map screen", withMessage.contains("Saved: Checker"))
+        assertTrue("the distance chips must stay readable under the message", withMessage.contains("Walking route"))
+        assertTrue("both coordinate rows must stay readable", withMessage.contains("POINT A") && withMessage.contains("POINT B"))
+        assertTrue("the route must still be on the map", withMessage.contains("53 m"))
+
         // 4. the street connection, and the sentence it produces
         openTab("Compounds")
         // saving a corner now comes back to this compound, so it may already be open
