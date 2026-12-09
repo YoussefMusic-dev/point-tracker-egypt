@@ -2,6 +2,11 @@
 
 An offline GPS point tracker for walking in Egypt. Point A is where you are, Point B is where you want to go, and the app keeps them separate, named, and never rounded.
 
+## What's new in 1.0.8
+
+- **A message never hides the screen.** "Saved: ..." and the other messages used to be drawn on top of whatever was underneath, so the path row you had just created, or the distance and the coordinates on the map, could be covered for a few seconds. The message now takes its own strip at the top and the screen below it moves down, so nothing is ever behind it.
+- **The map stays inside its own space.** When the screen above the map changed height, the map could paint a stale frame over it. The map is now clipped to its own bounds and cannot draw over anything above or below it.
+
 ## What's new in 1.0.7
 
 - **Your own compound now carries the walk.** Build the network inside a compound once, add one path that reaches the street, and a walk between two points inside it goes through the compound instead of around the block. On a downtown Cairo compound that was 393 m the long way round and is now 53 m through your own paths.
